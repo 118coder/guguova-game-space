@@ -1,5 +1,7 @@
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using NovaGameSpace.Models;
 
@@ -113,22 +115,66 @@ public sealed class ThemeService
             AppPaths.Ensure();
             if (!Directory.Exists(AppPaths.BundledThemes)) return;
 
+            // A stamp describes the shipped themes themselves, not the user's
+            // copies. Comparing folder timestamps used to mark the source as
+            // "newer" on every launch (each build/unpack touches the folder),
+            // so all 13 themes were recopied on every cold start. When the
+            // stamp still matches, nothing shipped has changed — skip entirely.
+            var stamp = BundledStamp();
+            var stampFile = Path.Combine(AppPaths.Themes, ".bundled-seed");
+            if (stamp.Length > 0 && File.Exists(stampFile) &&
+                string.Equals(File.ReadAllText(stampFile), stamp, StringComparison.Ordinal))
+                return;
+
             foreach (var source in Directory.EnumerateDirectories(AppPaths.BundledThemes))
             {
                 var name = Path.GetFileName(source);
                 var target = Path.Combine(AppPaths.Themes, name);
 
-                // Copy when missing, and refresh when the shipped theme is
-                // newer than the installed copy, so app updates are picked up.
+                // On a real change, keep the old per-folder rule: a copy the
+                // player edited is newer than the shipped files and stays put.
                 if (Directory.Exists(target) && !IsBundledNewer(source, target)) continue;
 
                 CopyDirectory(source, target);
                 Log.Write($"seeded bundled theme {name}");
             }
+
+            if (stamp.Length > 0) File.WriteAllText(stampFile, stamp);
         }
         catch (Exception ex)
         {
             Log.Error("seed themes", ex);
+        }
+    }
+
+    /// <summary>
+    /// Hash of every shipped theme file's relative path, size and write time.
+    /// Folder timestamps are deliberately excluded — they change on every
+    /// build even when the theme contents are identical. net48 has neither
+    /// Convert.ToHexString nor Path.GetRelativePath, so use the older forms.
+    /// </summary>
+    private static string BundledStamp()
+    {
+        try
+        {
+            var text = new StringBuilder();
+            var root = AppPaths.BundledThemes.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (var file in Directory.GetFiles(AppPaths.BundledThemes, "*", SearchOption.AllDirectories))
+            {
+                var relative = file.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+                    ? file.Substring(root.Length)
+                    : Path.GetFileName(file);
+                var info = new FileInfo(file);
+                text.Append(relative.Replace('\\', '/')).Append('|')
+                    .Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).Append('\n');
+            }
+            if (text.Length == 0) return "";
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-", "");
+        }
+        catch
+        {
+            return "";
         }
     }
 

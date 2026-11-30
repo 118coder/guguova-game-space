@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace NovaGameSpace.Models;
@@ -339,6 +340,14 @@ public sealed record StorageInfo(
     int MediaFiles,
     string? LastBackupUtc);
 
+// The context used to be declared here but never wired into StoreService, so
+// every library read fell back to reflection metadata generation on first use.
+// Keep these options identical to the old hand-built JsonSerializerOptions —
+// the context is the only place the policy is set now.
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(LibraryFile))]
 [JsonSerializable(typeof(GameEntry))]
 [JsonSerializable(typeof(PlaySession))]
