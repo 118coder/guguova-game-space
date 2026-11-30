@@ -1,5 +1,33 @@
 # GUGUOVA 下一轮交接文档
 
+> ✅ **§1.55 冷启动提速**（2026-11-30）：接上零引用的 `StoreJsonContext`（读库 2.2s → 0.7–1.4s），
+> 主题种子改用 `.bundled-seed` stamp（后续启动 0 次全量复制）。方案 C「WebView2 与读库并行」
+> A/B 实测**负收益**（串行 2140ms vs 并行 3773–4129ms），已回滚。双目标编译 0 错误，
+> 库数据零丢失，用户改过的主题保留。代码改动未提交。
+>
+> ✅ **§1.54 长图主视觉换成真实的《沉睡的法则》**（2026-11-25）：Owner 点名要用自己库里的
+> 真实游戏和封面。成品仍是 `图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`，1200×8980，3.45 MB。
+> 封面从 `%LOCALAPPDATA%\NOVA Game Space\media\fc962e00…` 只读复制进隔离目录，时长 11.7 小时
+> 是真实数据。**这是明确指定的例外**：真实素材只进 PNG，不进仓库、不进演示数据、不进提交。
+> §1.53 的全部排版规则原样保留。
+>
+> ✅ **§1.53 按 `endfield-ui` skill 重做长图**（2026-11-25）：照规范把 §1.52 的长图重写并覆盖
+> （1200×8950，2.36 MB）。变体：标准改网格（yellow / neutral / standard / grid / standard / calm）。
+> 硬改动：三色条只留开头一次、眉标全加 `//` 且直译、换 Saira 宽体字（旧版 Arial Narrow 正好反了）、
+> 编号改墨底白字右下切角、卡片改细线分区、字段分隔用 `│`、封面标题去掉设计比喻。
+> 成品仍为 `图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`。
+>
+> ✅ **§1.52 终末地风格使用指南长图**（2026-11-25）：产出 `图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`
+> （1200×8814，2.28 MB），含封面/三步上手/六个特点/七张功能实拍/结尾，全部按 endfield
+> 的纸白+酸黄+切角+细网格语言排。截图来自隔离演示库，未改软件代码。
+> 两个坑：System32 下的 exe 会被自动标成 developerOnly 导致空库；
+> `openShareDialog()` 要求 `state.overlay` 复位，光摘 `is-open` 没用。
+>
+> ✅ **§1.51 子集数据包工具**（2026-11-24）：新增 `tools/make-subset-pack.py`，按前缀/排除项
+> 剪出「只有封面+介绍、时长为 0、路径留空」的分享用 `.nova-pack`（本次产出 DNF 24 版本
+> 合集 13.21 MB）。两个坑：`fullscreenScale` 是 `bool?` 不能写 `""`，`customLogo` 是首页
+> 大标题的原始文字不能清。工具**未提交**，下次发版一起提。
+>
 > ✅ **v1.20.0 已发行**（2026-11-14）：PR [#46](https://github.com/118coder/guguova-game-space/pull/46)
 > 已合并（squash `50799c1`，§1.50 全部进 main），bump `36ff3dc` 后
 > `release.sh --publish` 发布 [`v1.20.0`](https://github.com/118coder/guguova-game-space/releases/tag/v1.20.0)，
@@ -4125,10 +4153,282 @@ DNF.exe，必须有人在登录器里点登录。所以自动化只能验到"本
 #### 1.50.6 状态
 
 - 双目标编译 0 错误（legacy 只余既有的 `ScalingEngine.Process.cs` 两处 CS8604 警告）；
-- 未提交、未 bump、未发版；版本仍 1.19.0；
+- **已发版**：PR #46 → squash `50799c1` → bump `36ff3dc` → `v1.20.0` 三资产，
+  顺序是先合再 bump 最后推，`version.json` 全程指向已上传资产；
 - 清理：`tools/_probe-launcher.cmd`、`tools/_probe-share.tmp.js`、隔离数据根
   `.tmpdata/settings-probe`、`.cache`、`obj`、`legacy/obj` 全部直接删除；
   测试导出到 `图片\GUGUOVA` 的 4 张长图与 1 份日志 txt 也删了（Owner 那张 20:01 的没动）。
+
+---
+
+### 1.51 子集数据包：只带封面与介绍、不带别人的游玩记录（2026-11-24）
+
+Owner 要一份能发给别人的 DNF 库：24 个版本条目（排除 `DNF第二季第九章：极限的挑战`，
+那是他隐藏起来的秘密版本），封面与介绍原样，**时长/会话/启动次数全 0，程序路径留空
+让接收者自己指定**。
+
+产出：`文档\GUGUOVA Backups\GUGUOVA-DNF-24版本合集-20261124-0501.nova-pack`，
+13.21 MB，24 条目 / 48 张图，导入实测 added=24 media=48 missing=24（missing 是预期的
+——路径本来就是空的）。
+
+#### 1.51.1 做法
+
+正常的「导出数据包」是整库搬迁，会把 `playtimeSeconds`、`sessions`、`favorite`、
+`exePath` 和整套 `settings` 一起带走。做「分享用的货架」需要先剪再打包，所以新增
+`tools/make-subset-pack.py`：
+
+```
+python tools/make-subset-pack.py --prefix DNF- --genre 动作格斗 \
+    --exclude-zh "DNF第二季第九章：极限的挑战" --title "GUGUOVA-DNF-24版本合集"
+```
+
+- **剪掉**：`exePath / args / workDir / launcherPath / launchUri / platformId`
+  置空串；`steamAppId / fullscreenScale` 置 `null`；`playtimeSeconds=0`、
+  `lastPlayedUtc=null`、`launchCount=0`、`sessions=[]`；`favorite / hidden /
+  developerOnly = false`；`settings` 换成中性默认（不带玩家名、主题与开发者模式）。
+- **保留**：`zh / name / tagline / description / genre / ageRating / mode`、
+  `media/<id>/{cover,hero}.jpg`、`accent/accent2/glow/scrim/colors/dna`、
+  `heroPosition/heroZoom/cardPosition/cardZoom/coverPosition`、`customLogo`、
+  `addedUtc / source / typeRecipe`。
+
+#### 1.51.2 两个坑（都踩过）
+
+1. **`fullscreenScale` 是 `bool?`，不能写空字符串**。第一版对所有"该清空的字段"统一
+   赋 `""`，导入直接 `The JSON value could not be converted to
+   System.Nullable\`1[System.Boolean]`，24 条一条都进不去。可空标量必须写 `null`。
+2. **`customLogo` 不能清**。它是首页大标题的原始设计文字（`DisplayName()` 优先取它，
+   否则 `Name.ToUpperInvariant()`），不是个人数据；清掉会让标题退回全大写英文名，
+   丢掉 `DNF-SEASON1-ACT5.5（CITRIS）` 这类带后缀的写法。
+
+#### 1.51.3 导入端的路径重映射（不用管）
+
+`BackupService.Import` 的 `RemapMedia` 按 `media/<gameId>/<fileName>` 重新定位，
+pack 里写的相对路径只是给文件名用的，所以同一份包在任何机器都能正常显示封面。
+
+#### 1.51.4 验证
+
+隔离数据根导入实测：24 张卡片、24 张封面全部命中、累计 0 小时、
+筛选器显示「24 款程序缺失」；点详情 →「编辑游戏信息与封面」里 `fExe` / `fLauncher`
+可自行指定 exe。截图留在 `_shots/final-home.png` / `final-library.png`。
+
+#### 1.51.5 状态
+
+- `tools/make-subset-pack.py` 已写好并验证，**未提交**（下次发版一起提）；
+- 构建产物与隔离数据根已清，仓库回到 88 MB。
+
+---
+
+### 1.52 终末地风格使用指南长图（2026-11-25）
+
+Owner 要一张竖版长图，按终末地主题风格介绍这个软件是什么、怎么用、有什么特点、
+各个功能长什么样，界面截图由我启动软件实拍。
+
+**成品**：`图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`（工作区 `_shots/` 也留了一份），
+1200×8814，2.28 MB。渲染前把截图 base64 内嵌进 HTML（1.3 MB），避免 file:// 路径问题。
+
+#### 1.52.1 内容结构
+
+1. 封面：标题「把游戏收进一台纸面控制台」+ V1.20.0 / 14 THEMES / LOCAL FIRST / OFFLINE 标签 + 首页实拍；
+2. §01 这是个什么东西：三步（先加进来 / 挑一个 / 开始玩）；
+3. §02 六个特点：本地优先、14 套主题、真实计时、画面放大、卡片导出、数据可带走；
+4. §03 各个功能长什么样：游戏库、外观工作室、设置、缩放设置、导出卡片、统计与诊断、版本通知，
+   每项一句说明 + 一张全宽实拍；
+5. 结尾：一句 slogan + 数据目录 + 版本 + 首页快捷键。
+
+#### 1.52.2 终末地视觉口径
+
+照 `themes/endfield/theme.css` 来的：纸白 `#f4f4f2`、面板白、墨 `#161616`、
+唯一酸黄信号 `#fffa00`、细线 `#d9d9d6`、72px 淡网格、切角（`clip-path` 12px）、
+宽 Latin 标签、真实编号、顶部三色条（品红 `#ff00f0` / 黄 / 薄荷 `#00ffa2`）。
+长图**没有改任何软件代码或主题文件**，只是用同样的语言做了一张介绍图。
+
+#### 1.52.3 截图怎么来的
+
+隔离数据根 `.tmpdata/showcase` + `NOVA_CDP_PORT=9223` 启动，库里放 6 个虚构条目
+（`tools/demo-covers.py` 生成的排版封面），主题设为 endfield、`firstRunDone=true`。
+逐视图切页面后用 `tools/shot-view.js` 截 1440×900，共 10 张：首页、游戏库、外观、
+设置上/下、详情、编辑、分享卡片、添加游戏、缩放、通知。
+通知那条是 CDP 模拟 `update-status` 推的 `v1.21.0`，图里自带「1 条通知 · 本地生成」。
+
+#### 1.52.4 两个坑
+
+1. **演示条目的 exe 不能指向 System32**。第一版用 `notepad.exe` 当占位，启动器按规则
+   把它们全标成 `developerOnly=true`，前端显示空库（后端日志却写着 `games=6`）。
+   换成普通程序路径后正常。这批演示数据只进隔离目录，没碰真实库。
+2. **分享对话框打不开是因为 `state.overlay` 没复位**。直接 remove `is-open` 只能骗过 DOM，
+   `openShareDialog()` 开头仍会 `if (state.overlay) return;`。必须点编辑器里的「取消」
+   走正常关闭流程，才能再开分享面板。
+
+#### 1.52.5 渲染链路
+
+Edge headless（`:9333`）→ CDP `Emulation.setDeviceMetricsOverride` 固定 1200 宽 →
+`Page.navigate` 到内嵌图片的 HTML → 等 `document.readyState==='complete'` 且所有图片
+`naturalWidth>0` → `Page.captureScreenshot({captureBeyondViewport:true})`。
+截图前 `body` 固定 1200px，所以输出高度就是文档真实高度，没有留白。
+
+#### 1.52.6 状态
+
+- 成品已存 `图片\GUGUOVA\`，工作区留副本；10 张原始截图与 HTML/脚本已清；
+- 无代码改动；`tools/make-subset-pack.py` 仍是 §1.51 留下的未提交文件。
+- **注意**：此版已被 §1.53 按 skill 重做并覆盖，保留此节只是留过程记录。
+
+---
+
+### 1.53 按 `endfield-ui` skill 重做长图（2026-11-25）
+
+Owner 指定加载 `agent/skills/endfield-ui/SKILL.md`，要求照规范继续优化 §1.52 的长图。
+成品路径不变：`图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`，1200×8950，2.36 MB
+（直接覆盖旧版，工作区也同步覆盖）。
+
+**变体卡**（skill 要求放交付说明最前）：
+
+```text
+变体：标准改网格（yellow / neutral / standard / grid / standard / calm）
+主视觉：软件首页实拍；数字取真实版本 1.20.0、14 套界面、6 款演示游戏
+页面类型：阅读（封面用展示式字标，其余章节为阅读）
+```
+
+#### 1.53.1 相对 §1.52 的改动（都是规范硬要求，不是审美偏好）
+
+1. **三色条只在页面开头出现一次**。§1.52 在结尾又画了一条，违反「只出现在屏幕开始
+   和详情标题下方」——已删掉结尾那条，改用墨线 + 字段行收尾。
+2. **所有英文眉标加 `//` 前缀**，且必须是中文标题的直译：`// USER GUIDE` / 使用指南、
+   `// WHAT IT IS` / 这是个什么东西、`// THREE STEPS` / 三步上手、
+   `// SIX FEATURES` / 六个特点、`// FEATURES IN DETAIL` / 各个功能长什么样、
+   `// DATA & SHORTCUTS` / 数据与快捷键。功能块右侧也统一 `// LIBRARY` 等。
+3. **拉丁字换成 Saira 宽体可变字体**，从 skill 的 `templates/flutter/fonts/Saira.ttf`
+   复制（SIL OFL，许可证随附）。眉标/字标 `font-stretch:125%`，字段 `112%`，
+   数字 `tabular-nums`。旧版用 Arial Narrow（窄体）正好反了。
+4. **编号标签改墨底白字 + 右下 7px 切角**；黄色只留给「当前」（封面版本块、第一章编号）。
+5. **去掉卡片感**：三步和六特点从带边框的卡片改成 1px 细线分区的行，没有投影和圆角。
+6. **字段分隔改成 `│`**，不再用中间点 `·`。
+7. **封面标题改成直白说法**：「把游戏整理好 / 点一下就能开」——旧版「把游戏收进一台
+   纸面控制台」是设计比喻，skill 明确禁止。
+8. **斜线纹带**放在封面标题下方（45° 墨色 22%），底纹用 72px 淡网格（对应 grid 变体）。
+9. 全部颜色改为 `assets/tokens.json` 的原值，只在一处设置。
+
+#### 1.53.2 截图与渲染
+
+截图重拍（§1.52 那批已清），仍是隔离数据根 + endfield 主题 + 6 个虚构条目，
+8 张核心界面：首页、游戏库、外观、设置上/下、缩放、导出卡片、版本通知。
+渲染链路不变：base64 内嵌 HTML → Edge headless `:9333` → CDP `captureBeyondViewport`，
+并额外等 `document.fonts.check('700 12px Saira')` 为真再截，避免字体回退。
+输出 1200×8950，分段目视检查无裁切、无错位、字体确实变宽。
+
+#### 1.53.3 状态
+
+- 成品覆盖到 `图片\GUGUOVA\`，工作区留副本；截图/HTML/Saira 字体/脚本/隔离数据全删；
+- 无代码改动；仍未提交、未 bump、未发版。
+- **注意**：此版的示例游戏随后被 §1.54 换成真实的《沉睡的法则》，排版规则全部保留。
+
+---
+
+### 1.54 长图主视觉换成真实的《沉睡的法则》（2026-11-25）
+
+Owner 追加要求：「游戏换成沉睡的法则这个真实游戏，封面也参考那个」。
+成品路径不变，`图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`，1200×8980，3.45 MB。
+
+**这是 Owner 明确指定的例外**：默认规则是「仓库与截图不出现真实游戏素材」，但这次
+是给 Owner 自己看的长图，他点名要用自己库里的游戏和封面。真实素材**只进这张 PNG**，
+没有写进仓库、没有进演示数据、没有进任何提交。
+
+#### 1.54.1 怎么做的
+
+- 只读查 `%LOCALAPPDATA%\NOVA Game Space\library.json`，找到条目
+  `fc962e0080744c048dc9084e98416426`：`沉睡的法则 Things as They Are`，
+  `genre=Steam`、`playtimeSeconds=42000`（11.7 小时），`media/<id>/{cover,hero}.jpg` 都在。
+- 把这两个 jpg **只读复制**到隔离目录当演示库的封面，设为 `currentGameId`。
+- 从原 `name` 拆出 `zh=沉睡的法则`、`customLogo=THINGS AS THEY ARE`，没有编造新信息；
+  `tagline` / `description` 原本是空的，保持空。
+- 其余 5 个条目仍为排版生成的演示封面，用来展示库的筛选和多种卡片。
+
+#### 1.54.2 改了哪些文案
+
+- 封面字段 `6 DEMO GAMES` → `6 GAMES`；
+- 功能巡览开头改成「主视觉和游戏库第一张卡片，用的是真实的《沉睡的法则》；
+  其余条目是为了展示库功能排版生成的演示封面。」——不把演示封面说成真实数据；
+- 变体卡主视觉改为「真实的《沉睡的法则》首页实拍」。
+
+#### 1.54.3 验证与收尾
+
+- 8 张界面重拍：首页主视觉确为真实人物插画、标题 `THINGS AS THEY ARE`、
+  时长显示 11.7 小时；游戏库第一张卡片是该游戏的真实封面。
+- §1.53 的全部排版规则（三色条只一次、`//` 眉标、Saira 宽体、墨底切角编号、
+  细线分区、`│` 分隔、无设计比喻标题）原样保留，分段检查无裁切。
+- 隔离库、Edge 用户目录、截图、HTML、脚本、构建产物全删；仓库 88 MB，未提交未发版。
+
+---
+
+### 1.55 冷启动提速（2026-11-30，Owner 要求「三个一起做」）
+
+Owner 加载 `fast-anything` 技能后要求优化启动速度，方案 A/B/C 全部实施并实测，
+**其中 C 实测为负收益，已回滚**。先给方案再动手，Owner 的原话是「三个一起做」。
+
+#### 1.55.1 基线（真实库日志 2026-11-30 20:34，48 款游戏 / 152 条会话）
+
+```text
++1183ms  app start
++3405ms  library loaded      ← 2222ms 读库
++4409ms  13 套主题种子结束    ← 591ms 全量重复制
++4970ms  webview core ready
++4997ms  shell navigate
+```
+
+#### 1.55.2 方案 A：接上已定义但零引用的 JSON 源生成（保留）
+
+`Services/LibraryModels.cs` 里有 `StoreJsonContext`（9 个类型），但全仓库没有任何引用；
+`StoreService.JsonOptions` 是裸 `new JsonSerializerOptions()`，首次反序列化要现场生成
+反射元数据。改动：
+
+- 给 context 加 `[JsonSourceGenerationOptions(WriteIndented=true,
+  PropertyNamingPolicy=CamelCase, PropertyNameCaseInsensitive=true)]`；
+- `JsonOptions = new(StoreJsonContext.Default.Options)`。
+
+**效果**：同一轮 A/B 里 `app start → library loaded` 从 2222ms 降到约 700–1350ms
+（取决定时机器状态）。库数据实测零变化：48 款游戏 / 152 条会话 / theme=endfield。
+
+#### 1.55.3 方案 B：主题种子改用 stamp 文件（保留）
+
+`IsBundledNewer()` 的 `NewestWriteUtc()` 把**目录本身的 LastWriteTime** 算进「最新文件」；
+源目录每次构建或解包都会更新，于是每次启动都判定「源更新」→ 13 套主题、300 个文件
+全量重复制。改动：
+
+- `SeedBundledThemes()` 先算 `BundledStamp()`——所有内置文件的相对路径+大小+写入时间
+  的 SHA256，与 `%LOCALAPPDATA%\NOVA Game Space\themes\.bundled-seed` 比对，一致直接返回；
+- stamp 变化时仍走原来的逐主题判断，保留「玩家改过的主题不被覆盖」语义；
+- 兼容性：`Convert.ToHexString` / `Path.GetRelativePath` 在 net48 不存在，用
+  `BitConverter.ToString(...).Replace("-","")` 和 `Substring`。
+
+**效果**：首次启动仍种子 13 套（正常），之后启动 0 次。实测在
+`themes/endfield/theme.css` 末尾写入 `USER-EDIT-MARKER-1129`，重启后标记仍在。
+
+#### 1.55.4 方案 C：WebView2 与读库并行（已回滚）
+
+把 `CoreWebView2Environment.CreateAsync` 提前到 `Store.Load()` 之前、不 await，
+后面再 await。抽出了 `CreateWebViewEnvironmentAsync()` 方法（这个重组保留，行为不变）。
+
+**A/B 实测（同一数据根、相邻运行）**：
+
+```text
+串行（NOVA_SERIAL_WEBVIEW=1）  app start +373 → shell +2140  = 2140ms
+并行（默认）                   app start +548 → shell +3773  = 3773ms
+并行（另一次）                 app start +522 → shell +4129  = 4129ms
+```
+
+并行让两件都要读磁盘的事互相拖慢：`library loaded` 从 697ms 涨到 1223–1355ms，
+WebView2 内核从 870ms 涨到 1716–1944ms。**按技能规则「bench 报告 slower 就 disable」，
+已回滚成串行**，并删掉临时 A/B 开关。最后一次干净串行实测 +458 → +3180 = 3180ms
+（机器有波动；A/B 那次串行 2140ms 更可信）。
+
+#### 1.55.5 验证与状态
+
+- 双目标编译 0 错误；legacy 仍只有 `ScalingEngine.Process.cs` 两条既有 CS8604 警告；
+- 库数据零丢失、主题改动保留、后续启动无重复种子；
+- 改动文件：`MainWindow.xaml.cs`、`Services/LibraryModels.cs`、
+  `Services/StoreService.cs`、`Services/ThemeService.cs`；
+- **未提交、未 bump、未发版**；构建产物与隔离数据根已清空。
+- 下次若再优化：真正的大头是 WebView2 内核（0.9–1.9s）和 CLR 启动（0.4–1.2s），
+  前者受 WebView2 自身限制，后者是 WPF 固定成本；本轮已把「重复劳动」清零。
 
 ---
 
@@ -4777,7 +5077,60 @@ Git / PR：`gh` 未安装；用 credential manager 的 token 走 GitHub API 建 
 
 ## 14. 交接清单
 
-本轮（第二十七轮 · 1.20.0 合并发布，详见 §1.50）：
+本轮（第三十二轮 · 冷启动提速，详见 §1.55）：
+
+- [x] 加载 `fast-anything` 技能，先给方案再动手，Owner 确认「三个一起做」；
+- [x] A：接上 `StoreJsonContext`，给 context 加 `JsonSourceGenerationOptions`，读库不再走反射；
+- [x] B：主题种子改 `.bundled-seed` stamp，后续启动不再全量复制 13 套主题；
+- [x] C：并行化 WebView2 与读库——A/B 实测负收益（2140ms vs 3773–4129ms），按规则回滚；
+- [x] 双目标编译 0 错误；隔离实测库数据零丢失（48 游戏 / 152 会话）、用户主题改动保留；
+- [x] 构建产物与隔离数据根清空；代码改动**未提交、未 bump、未发版**；
+- [ ] 提交并合并这四处改动，等 Owner 决定（可与 §1.51 的未提交工具一起）。
+
+上一轮（第三十一轮 · 长图换成真实游戏，详见 §1.54）：
+
+- [x] 只读查出真实条目 `沉睡的法则 Things as They Are`，时长 42000 秒（11.7 小时）；
+- [x] 只读复制它库里的 cover.jpg / hero.jpg 到隔离目录，设为主视觉与当前游戏；
+- [x] 8 张界面重拍；长图文案改成「主视觉是真实游戏、其余为演示封面」，不冒充真实数据；
+- [x] §1.53 的 skill 排版规则全部保留，覆盖成品（1200×8980，3.45 MB）；
+- [x] 真实素材只进 PNG，没进仓库/演示库/提交；临时产物全删，仓库 88 MB；
+- [ ] 是否把长图放进 README / Release 仍待 Owner 拍板。
+
+上一轮（第三十轮 · 按 skill 重做长图，详见 §1.53）：
+
+- [x] 加载 `agent/skills/endfield-ui/SKILL.md` 并按六条法则逐项对照旧版；
+- [x] 变体定为「标准改网格」并写三行变体卡，颜色全部取 `assets/tokens.json`；
+- [x] 三色条删掉结尾那条、眉标全加 `//` 且改直译、换 Saira 宽体字、编号标签改墨底切角；
+- [x] 卡片改细线分区、分隔改 `│`、封面标题去掉设计比喻、加 45° 斜线纹带；
+- [x] 8 张界面截图重拍，渲染时等 `document.fonts.check('700 12px Saira')` 防字体回退；
+- [x] 覆盖 `图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`（1200×8950），工作区留副本；
+- [x] 分段目视检查无裁切/错位；隔离数据、字体、HTML、脚本、构建产物全删；
+- [ ] 长图是否放进 README / Release 仍待 Owner 拍板（本轮没改代码）。
+
+上一轮（第二十九轮 · 终末地风格使用指南长图，详见 §1.52）：
+
+- [x] 实拍 10 张软件界面：首页、游戏库、外观、设置上/下、详情、编辑、分享、添加游戏、缩放、通知；
+- [x] 内嵌 base64 截图排成 1200×8814 竖版长图，严格照 endfield 的纸白/酸黄/切角/网格/三色条；
+- [x] 成品存 `图片\GUGUOVA\GUGUOVA-使用指南-终末地.png`，工作区 `_shots/` 留副本；
+- [x] 分段目视检查：无文字裁切、无图片缺失、无错位，标题/编号/标签对齐；
+- [x] 踩到并修掉两个坑：System32 exe 触发 developerOnly 过滤；分享面板被编辑器残留的 `state.overlay` 挡住；
+- [x] 隔离数据、Edge headless 用户目录、HTML/脚本、构建产物全部直接删除；
+- [ ] 长图是否要放到 README / Release 里，等 Owner 拍板（本轮只出图，没改任何代码）。
+
+上一轮（第二十八轮 · 子集数据包，详见 §1.51）：
+
+- [x] 新增 `tools/make-subset-pack.py`：按前缀筛选 + 排除指定条目 + 可选覆盖类型，
+      产出只含封面/介绍/类型的分享用 `.nova-pack`；
+- [x] 剪掉全部个人痕迹（时长、会话、启动次数、收藏、隐藏、exe 路径、设置块）；
+- [x] 生成 `GUGUOVA-DNF-24版本合集-20261124-0501.nova-pack`（13.21 MB，24 条目 / 48 图），
+      排除 Owner 隐藏的 `DNF第二季第九章：极限的挑战`；
+- [x] 隔离数据根导入实测：24 卡片、24 封面命中、累计 0 小时、24 款程序缺失；
+- [x] 踩到并修掉两个坑：`fullscreenScale`（`bool?`）写 `""` 会导致整包导入失败；
+      `customLogo` 被清会让首页大标题退回全大写英文名；
+- [ ] `tools/make-subset-pack.py` **未提交**，下次发版随代码一起提；
+- [ ] Owner 把包发给朋友试一次导入（合并模式），确认对方机器上封面正常。
+
+上一轮（第二十七轮 · 1.20.0 合并发布，详见 §1.50）：
 
 - [x] 设置页两栏重排：系统与兼容性进宽栏、启动与关闭拆五组、数据按钮成对、卡片头加细线；
 - [x] 修复整页长图把「导出卡片」对话框与封面烤进图片（A/B 复现后由 `data-exporting` 隐藏）；
