@@ -1,5 +1,14 @@
 # GUGUOVA 下一轮交接文档
 
+> 🚀 **v1.21.0 已发行（2026-12-02）**：沉浸式首页卡片「一卡十四风格」+ 左右封边修订。
+> PR [#50](https://github.com/118coder/guguova-game-space/pull/50) squash `d6b3f71f`；
+> 版本提交 `4b487e16`；发布工具修复 `9831d8bb`。
+> 三资产：`single.exe` 9.68 MB / `legacy-single.zip` 13.85 MB / `legacy-full.zip` 17.39 MB，
+> SHA-256 见 `dist/release-manifest.json` 与 Release 页。
+> 流水线 build → package → verify → smoke 全过；publish 原先卡在 `git credential fill`
+> （无 tty 时 30s 超时），已给 `publish-release.py` 加 `GH_TOKEN` 环境变量支持。
+> 13 套主题 `theme.json` 已 patch +1（用户端会刷新），主版本 1.20.0 → 1.21.0。
+>
 > ✅ **§1.57 沉浸式卡片「一卡十四风格」**（2026-12-02，14 套主题）：上一轮修完几何后，卡片仍是
 > 「同一张卡换颜色」。这次给共享层加 6 类卡片性格槽位（边缘条 `--im-plate-strip`、印刷底纹
 > `--im-plate-deco`、内框线 `--im-plate-frame`、切角 `--im-plate-clip`、右上角标 `--im-plate-tag`
