@@ -313,6 +313,12 @@ html[data-theme="steam"] {
   --im-plate-radius: 4px;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · client panel. A blue spine and a top highlight. Steam's
+     chrome is restraint, not ornament. */
+  --im-plate-strip: linear-gradient(90deg, #1a9fff 0 3px, transparent 3px calc(100% - 1px), rgba(26, 159, 255, .42) calc(100% - 1px));
+  --im-plate-frame: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --im-card-strip: linear-gradient(90deg, #1a9fff 0 3px, transparent 3px);
   --im-plate-shadow: 0 30px 70px -44px #000;
   --im-plate-ink: #f3f4f6;
   --im-plate-ink-dim: #b4b8c1;

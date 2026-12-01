@@ -352,16 +352,18 @@ html[data-theme="riso"] .share-card[data-variant="poster"] .sc-score {
    dark ink — declaring one of the two is how a label disappears.
    ============================================================ */
 
-/* The plate is paper now, so the old per-block white wells are gone and
-   the title's acid offset is replaced by a blue one: an acid shadow on
-   paper is 1.05:1 and the pixel audit reads it as the glyph. Blue keeps
-   the misregistration idea and stays readable. */
+/* The plate is paper now, so the old per-block white wells are gone. The
+   title used to carry a 6px blue misregistration shadow; on a 34px headline
+   that ghost sits directly under the strokes and the name reads as a double
+   exposure (Owner: 字体不清晰). The misregistration idea lives on the sheet
+   itself — the offset ink block behind the plate and the acid band — so the
+   type stays solid black. */
 html[data-theme="riso"].calm .view-home .hero-inner .hero-logo {
   background: transparent !important;
   padding: 0 !important;
   color: #101014 !important;
   -webkit-text-fill-color: currentColor !important;
-  text-shadow: 6px 6px 0 rgba(43, 47, 168, .9) !important;
+  text-shadow: none !important;
 }
 html[data-theme="riso"].calm .view-home .hero-inner :is(.tagline, .meta-row) {
   background: transparent !important;
@@ -375,6 +377,16 @@ html[data-theme="riso"] {
   --im-plate-radius: 0;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · risograph sheet. A screen-dot field, an acid band along
+     the top edge, the offset ink block already in the plate shadow. */
+  --im-plate-deco: radial-gradient(circle at 1px 1px, rgba(47, 63, 212, .16) 1px, transparent 1.6px);
+  --im-plate-deco-size: 6px 6px;
+  --im-plate-strip: linear-gradient(180deg, #e8ff2a 0 8px, transparent 8px);
+  --im-plate-tag: "RISO";
+  --im-tag-bg: #e8ff2a;
+  --im-tag-ink: #101014;
+  --im-tag-pad: 6px 11px 5px;
   --im-plate-shadow: 6px 6px 0 #2b2fa8;
   --im-plate-ink: #101014;
   --im-plate-ink-dim: #55555f;
@@ -442,10 +454,12 @@ html[data-theme="riso"] .share-card .sc-kicker {
   color: #2f3fd4;
   letter-spacing: .3em;
 }
-/* 错位印大字：墨字 + 蓝版左下 ghost + 酸黄右上 ghost。 */
+/* 错位印大字：墨字 + 一道克制的蓝版偏移。原来是双色 ghost（蓝 + 酸黄），
+   78px 的标题上两条重影会糊成一片，Owner 反馈"字体不清晰"。
+   套印感由网点、酸黄条、蓝偏移块承担，字面保持干净。 */
 html[data-theme="riso"] .share-card .sc-title {
   color: #101014;
-  text-shadow: -.045em .012em 0 #2f3fd4, .045em -.012em 0 #e8ff2a;
+  text-shadow: 2px 2px 0 rgba(47, 63, 212, .32);
 }
 
 /* -- POSTER · 封面活页 ----------------------------------------

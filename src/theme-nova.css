@@ -400,6 +400,12 @@ html[data-theme="nova"] {
   --im-plate-radius: 14px;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · glass panel. A cold highlight along the top edge and a
+     teal spine on the status card; the glass itself is already the material. */
+  --im-plate-frame: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .04);
+  --im-plate-strip: linear-gradient(180deg, rgba(120, 190, 255, .16), transparent 96px);
+  --im-card-strip: linear-gradient(90deg, rgba(94, 217, 198, .6) 0 3px, transparent 3px);
   --im-plate-shadow: 0 40px 90px -50px #000;
   --im-plate-ink: #f5f2ea;
   --im-plate-ink-dim: rgba(245, 242, 234, .8);

@@ -376,6 +376,16 @@ html[data-theme="zerohour"] {
   --im-plate-radius: 0;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · HUD plate. A cut lower corner, a scanline field, a
+     phosphor hairline on the top edge, an op tag. */
+  --im-plate-clip: polygon(0 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+  --im-plate-deco: repeating-linear-gradient(0deg, rgba(198, 255, 46, .05) 0 1px, transparent 1px 4px);
+  --im-plate-strip: linear-gradient(180deg, rgba(198, 255, 46, .5) 0 2px, transparent 2px);
+  --im-plate-tag: "ZERO HOUR";
+  --im-tag-bg: #c6ff2e;
+  --im-tag-ink: #0a0b0c;
+  --im-tag-pad: 6px 10px 5px;
   --im-plate-shadow: 0 30px 70px -46px #000;
   --im-plate-ink: #f1efe7;
   --im-plate-ink-dim: #9aa3ab;

@@ -71,3 +71,5 @@ wasm/**/target/
 
 # ---------- local test artwork (player-owned, never ship) ----------
 DNF*/
+# ---------- WorkBuddy workspace state (local only) ----------
+.workbuddy-ai/

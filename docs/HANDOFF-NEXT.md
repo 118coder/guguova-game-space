@@ -1,5 +1,35 @@
 # GUGUOVA 下一轮交接文档
 
+> ✅ **§1.57 沉浸式卡片「一卡十四风格」**（2026-12-02，14 套主题）：上一轮修完几何后，卡片仍是
+> 「同一张卡换颜色」。这次给共享层加 6 类卡片性格槽位（边缘条 `--im-plate-strip`、印刷底纹
+> `--im-plate-deco`、内框线 `--im-plate-frame`、切角 `--im-plate-clip`、右上角标 `--im-plate-tag`
+> + `--im-tag-*`、状态卡脊线 `--im-card-strip`），13 套主题各在自己的 `interfaces.css` 填 6–11 行配方：
+> dusk 信笺横格 + `COMMISSION` 印章、grimoire 金线内框、aurum 金脊铭牌、codex 双金线抄本、
+> broadcast 黑色报头 + `LIVE`、riot 黑带海报、riso 网点 + 酸黄条、endfield 信号黄脊、zerohour 斜切 + 扫描线、
+> nightflight 虚线登机牌、steam 蓝脊客户端、summer 圆角 + 圆形贴纸、mnemo 索引卡横格、nova 玻璃高光。
+> **共享层零主题 id**（`theme-slot-check --strict` 通过），DOM / 业务 JS / 窗口版主题零改动。
+> 验收：`calm-probe` 14/14、`immersive-audit` 196/196、`layout-fit` 1366 与 1920 各 14/14、1024 窄窗 14/14。
+> 另修审计工具一处误报：`legibility.js` 的「隐藏字形」作用域只写了 `html.is-fullscreen`，沉稳模式
+> 不再依赖全屏后失效，zerohour 标题被判 1.02:1；补 calm 作用域后恢复。
+> 细节与踩坑：`docs/HANDOFF-card-styles.md`；设计规则：`docs/IMMERSIVE-DESIGN.md` §9。**没有 bump**，版本仍 1.20.0。
+>
+> 🔁 **同日修订（Owner 截图）**：①riso 标题去掉 6px 紫色重影（34px 上糊字），分享卡双色 ghost 降为单色 2px/32%；
+> ②summer 照封面重做——`#fdfdfb` 直角纸、26px 青网格、114° 斜线、右上圆弧、**左右各 9px 酸黄竖条**、黑底酸黄角标；
+> ③dusk/aurum/codex/steam/endfield/mnemo 六套补右侧 1px 同色细线，卡片不再左重右轻。
+> 回归：196/196、1366 下 14/14。
+>
+> ✅ **§1.56 沉稳模式首页卡片修整（2026-12-01，14 套主题）**：Owner 截图反馈「标题压边、
+> 按钮贴底、右卡飘在封面中间、长英文标题折三行带孤字」。只动共享层
+> `src/theme-slots.css`（+137/−29），主题 CSS 与业务 JS 零改动。修掉七个缺陷：
+> ①纸面负 margin 被 `overflow:hidden` / 撕边 `clip-path` 裁掉，整圈内边距消失；
+> ②固定 560px 左栏 + `space-between` 造成 270–300px 死区（改 `minmax(0,620px)` + 常数间距 + 居中）；
+> ③右卡 `align-self:end` 后顶边悬空（改落在纸面地平线，两条控制行共用基线）；
+> ④标题 `!important` 顶掉了 `--logo-fit`，长名溢出 399px（改回 `calc(... * var(--logo-fit))` 并允许换行 + balance）；
+> ⑤窗口版 `progress-block::before/::after` 因选择器写死 `>` 而漏进卡片（委托人签名 / 暗色小板 / ✦ / +）；
+> ⑥眉标圆点被「去纸片」重置压成空心方块；⑦summer 标题的 10px 青色右边框成了卡片边缘的竖条。
+> 验收：`calm-probe` 14/14 几何通过、`immersive-audit` 196/196、`layout-fit` 6/6 与 1366 下 14/14。
+> 细节与踩坑：`docs/HANDOFF-calm-card.md`；设计规则：`docs/IMMERSIVE-DESIGN.md` §8。**没有 bump**，版本仍 1.20.0。
+>
 > ✅ **§1.55 冷启动提速**（2026-11-30，**已合并**）：PR [#49](https://github.com/118coder/guguova-game-space/pull/49)
 > squash `ae75939`，`tools/make-subset-pack.py` 一并进 main。接上零引用的 `StoreJsonContext`
 > （读库 2.2s → 0.7–1.4s），主题种子改用 `.bundled-seed` stamp（后续启动 0 次全量复制）。

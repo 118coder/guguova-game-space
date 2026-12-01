@@ -343,6 +343,15 @@ html[data-theme="codex"] {
   --im-plate-radius: 0;
   --im-plate-pad: 26px;
   --im-plate-pad-x: 30px;
+
+  /* CARD CHARACTER · codex folio. Double gilt rule, a dark spine, a chapter
+     mark in the corner. */
+  --im-plate-frame: inset 0 0 0 6px #1c1610, inset 0 0 0 7px rgba(201, 169, 97, .55);
+  --im-plate-strip: linear-gradient(90deg, rgba(201, 169, 97, .55) 0 4px, transparent 4px calc(100% - 1px), rgba(201, 169, 97, .40) calc(100% - 1px));
+  --im-plate-tag: "CODEX";
+  --im-tag-bg: #1c1610;
+  --im-tag-border: 1px solid rgba(201, 169, 97, .35);
+  --im-tag-ink: #c9a961;
   --im-plate-shadow: 0 30px 70px -40px #000;
   --im-plate-ink: #e8dcc2;
   --im-plate-ink-dim: rgba(232, 220, 194, .72);

@@ -157,7 +157,13 @@ const PAGE_PROBE = String.raw`
         if (list.length < 40) return resolve({ contrast: null });
         list.sort((p, q) => p[0] - q[0]);
         const pick = (q) => list[Math.min(list.length - 1, Math.round((list.length - 1) * q))];
-        const hi = pick(0.975); const lo = pick(0.025);
+        /* 99/1 rather than 97.5/2.5: a short headline in a wide box (zerohour's
+           "THINGS AS THEY ARE" in a 620px rect) covers under 2.5% of its own
+           bounding box, so the 97.5th percentile sampled the plate and the
+           pair read as 1.02:1 for white-on-black. The tails still ignore
+           single-pixel noise because the list is sorted and only one value is
+           taken from each end. */
+        const hi = pick(0.99); const lo = pick(0.01);
         const ratio = (hi[0] + 0.05) / (lo[0] + 0.05);
         resolve({
           contrast: Math.round(ratio * 100) / 100,
@@ -192,7 +198,15 @@ const PAGE_PROBE = String.raw`
     'html.is-fullscreen .view-home .is-im-inkless *{color:transparent!important;' +
     '-webkit-text-fill-color:transparent!important;text-shadow:none!important}' +
     'html.is-fullscreen .view-home .is-im-inkless .ic,' +
-    'html.is-fullscreen .view-home .is-im-inkless svg{opacity:0!important}';
+    'html.is-fullscreen .view-home .is-im-inkless svg{opacity:0!important}' +
+    /* Calm mode no longer implies fullscreen, so the scope above stopped
+       matching and the shell's own title rule (four class-level selectors,
+       -webkit-text-fill-color: currentColor !important) won again: the ink
+       stayed painted, the diff was empty, and the fallback read the plate.
+       Same specificity as the title rule, injected last, so it wins. */
+    'html[data-theme].calm .view-home .hero-inner .is-im-inkless,' +
+    'html[data-theme].calm .view-home .hero-inner .is-im-inkless *{color:transparent!important;' +
+    '-webkit-text-fill-color:transparent!important;text-shadow:none!important}';
   if (document.head) document.head.appendChild(inkless);
 
   return 'ready';

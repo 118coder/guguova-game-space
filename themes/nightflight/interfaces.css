@@ -296,6 +296,15 @@ html[data-theme="nightflight"] {
   --im-plate-radius: 4px;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · boarding pass. A dashed rule along the top edge and a
+     dashed stamp in the corner; the card border is already dashed. */
+  --im-plate-strip: repeating-linear-gradient(90deg, rgba(217, 255, 69, .55) 0 10px, transparent 10px 18px);
+  --im-plate-strip-size: 100% 1px;
+  --im-plate-tag: "BOARDING";
+  --im-tag-bg: rgba(7, 16, 28, .92);
+  --im-tag-border: 1px dashed rgba(217, 255, 69, .45);
+  --im-tag-ink: #d9ff45;
   --im-plate-shadow: 0 30px 70px -44px #000;
   --im-plate-ink: #f4f0e0;
   --im-plate-ink-dim: #93a6b8;

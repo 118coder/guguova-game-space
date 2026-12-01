@@ -387,6 +387,15 @@ html[data-theme="grimoire"] {
   --im-plate-radius: 2px;
   --im-plate-pad: 26px;
   --im-plate-pad-x: 30px;
+
+  /* CARD CHARACTER · spellbook page. A gilt rule set in from the cover edge,
+     warm light falling from the top. */
+  --im-plate-frame: inset 0 0 0 6px #f1e4c6, inset 0 0 0 7px rgba(176, 138, 62, .55);
+  --im-plate-strip: linear-gradient(180deg, rgba(176, 138, 62, .16), transparent 72px);
+  --im-plate-tag: "GRIMOIRE";
+  --im-tag-bg: #f1e4c6;
+  --im-tag-border: 1px solid rgba(176, 138, 62, .45);
+  --im-tag-ink: #7a1f2b;
   --im-plate-shadow: 0 30px 70px -40px rgba(42, 27, 18, .55);
   --im-plate-ink: #2a1b12;
   --im-plate-ink-dim: #5a3a25;
