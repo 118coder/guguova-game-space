@@ -13,6 +13,7 @@ curl calls used before, so nothing extra needs configuring.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,6 +33,12 @@ def version() -> str:
 
 
 def token() -> str:
+    # An explicit env token wins: `git credential fill` blocks on the Windows
+    # credential manager when the shell has no tty (it timed out at 30s during
+    # a release run), and CI has no helper at all.
+    env = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if env and env.strip():
+        return env.strip()
     out = subprocess.run(
         ["git", "credential", "fill"],
         input="protocol=https\nhost=github.com\n\n",
