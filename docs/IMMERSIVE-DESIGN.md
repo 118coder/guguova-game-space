@@ -179,3 +179,156 @@ row 1  strip   : 游戏图标 1..n（横向滚动）
 - 不改数据层；不新增视图；不引入第三方焦点库。
 - 不做鼠标拖拽/滚轮特化；手柄与键盘优先。
 - 不引入第三方焦点库；复用现有 `NovaFocus` 与 `NovaPad` 的 modality 机制。
+
+## 八、首页卡片修整（2026-12-01 · v3「纸面要有呼吸」）
+
+> 触发：Owner 截图（DUSK + 沉稳模式）——标题压到卡片左边缘、按钮贴着卡片下边缘、
+> 右边状态卡孤零零飘在封面中间、长英文标题折成三行还带孤字。
+> 要求：修沉稳模式的首页卡片，14 套主题一起修。
+
+### 8.1 诊断（七个缺陷，全部在共享层）
+
+| # | 现象 | 根因（共享层 `src/theme-slots.css`） |
+| --- | --- | --- |
+| 1 | 标题/眉标贴卡片左边，按钮贴下边，卡片四周没有内边距 | 纸面是 `.hero-inner::before`，靠负 margin 撑出 `--im-plate-pad` 的一圈。dusk / steam 的窗口版 `.hero-inner{overflow:hidden}`、dusk 的撕边 `clip-path` 没在沉稳模式重置，**整圈内边距被裁掉**，纸面盒与内容盒重合 |
+| 2 | 左卡与右卡之间空出 270–300px 的死区，像两座孤岛 | `grid-template-columns: minmax(0,560px) minmax(240px,320px)` + `justify-content:space-between`，容器 1180px，剩余空间全给了 gap |
+| 3 | 右卡比左卡矮 70–100px，顶边悬在标题中间 | `align-self:end` + 卡片只有两行内容，底对齐但顶边没有参照 |
+| 4 | 长标题溢出卡片（NOVA 溢出 399px 压到右卡下面）或折成三行带孤字（DUSK） | 标题规则用 `!important` 写死 `clamp()`，**把主题的 `calc(... * var(--logo-fit))` 顶掉了**，`fitLogo()` 再也缩不动；同时没允许换行（`.logo{white-space:nowrap}`） |
+| 5 | 右卡里出现「委托人 · GUGUOVA ATELIER」这种写死的签名，aurum 卡片里套了一层暗色小板 | 窗口版装饰 `progress-block::before/::after` 的隐藏选择器写的是 `.hero-inner > .progress-block`，沉稳模式下这块被 `.status-card` 包了一层，**选择器匹配不到** |
+| 6 | 眉标圆点变成空心方块 | 「去纸片」重置写成 `.kicker span`，把 `.kicker-dot` 的 `border-radius` 和底色一起清了 |
+| 7 | 标题右侧挂着一根青色竖条（summer） | 主题给标题加了 `border-right:10px`，共享层只重置了 background / padding，没重置 border |
+
+### 8.2 新规则（14 套主题共用，主题只给材质）
+
+- **纸面必须有完整的一圈内边距**：`--im-plate-pad` / `--im-plate-pad-x` 由负 margin 撑出，
+  沉稳模式下 `.hero-inner` 必须 `overflow:visible` + `clip-path:none` + `transform:none`，
+  否则任何裁剪都会把这圈吃掉。
+- **左栏有上限，间距是常数**：`minmax(0,620px)` + `clamp(250px,24vw,318px)`，
+  `column-gap: calc(pad-x + clamp(14px,1.6vw,26px))`，`justify-content:center`。
+  两卡之间的可见缝恒定 14–26px，窗口再宽也不会变成死区。
+- **右卡落在纸面的地平线上**：`align-self:end` + `margin-bottom: calc(var(--im-plate-pad)*-1)`，
+  卡片底边与纸面底边同线，于是「继续游戏」与「开启缩放」两条控制行共用一条基线。
+  不做 `stretch`——拉满高度后卡中间会多出 140px 的空白。
+- **标题是字，不是盒子**：字号保留上限但必须乘 `var(--logo-fit,1)`；允许换行
+  （`white-space:normal` + `overflow-wrap:break-word` + `text-wrap:balance`）；
+  `border/outline` 归零；`::before/::after` 在纸面上不画（窗口版的金线、竖排标签、
+  括号全是围绕窗口标题盒的家具，搬到卡片上就是挂在边缘的碎片）。
+- **字阶节奏**：眉标 → 标题 8–14px，标题 → 简介 6–10px，简介 → 事实 10–15px，
+  事实 → 行动 15–22px（都用 `clamp(vh)`，矮窗口自动收紧）。
+- **右卡的数字是主角**：`progress-pct` 17–21px（原来 14px），标签 10.5px 走 `--im-card-muted`，
+  轨道 5px，开关行 ≥44px，提示文字 10.5px 用颜色做次级（不用 opacity）。
+- **窄窗（≤1020px）**：单栏。左簇保持 `grid-row:1..5`，纸面 `1 / span 5`，
+  状态卡 `grid-row:6` + `margin-top: pad+10`。**不要把左簇重置成 `grid-row:auto`**——
+  纸面是显式定位项，会先占住 1–5 行，auto 放置的左簇被挤到第 6 行，纸面塌成 0px 细条。
+
+### 8.3 验收
+
+```bash
+node tools/calm-probe.js --size=1280x800 --shots=../_shots/x   # 14 主题几何：padding / gap / 标题行数 / 溢出
+node tools/immersive-audit.js                                   # 196/196 可读性
+node tools/layout-fit.js --size=1366x768 --themes=<all>         # 行动行与图标带不重叠
+```
+
+`calm-probe` 会同时把标题换成 54 字符的 `CRAZY FLASHER 7 MERCENARY EMPIRE(STAND-ALONE VERSION)`，
+量的是真实长名，不是演示库的短名。
+
+## 九、卡片性格（2026-12-02 · v4「一张卡，十四种物体」）
+
+> 触发：§8 修完内边距之后，14 套主题的首页卡片仍然只是**同一张卡换颜色**——
+> 圆角、边框粗细、底色不同，但形状语言、装饰语言、角标全都没有。Owner 要求
+> 「按主题风格设计不同的风格」。
+> 原则：**共享层只管机制，主题只填语言**。共享层不得出现任何主题 id（`theme-slot-check --strict` 守这条线）。
+
+### 9.1 六个槽位（`src/theme-slots.css`）
+
+纸面 `hero-inner::before` 与状态卡 `.status-card` 各接受一组材质变量：
+
+| 变量 | 作用 | 缺省 |
+| --- | --- | --- |
+| `--im-plate-bg` | 纸面底色 | `transparent` |
+| `--im-plate-strip` | 边缘条 / 报头带 / 书脊（`background-image` 第一层，`no-repeat`） | `none` |
+| `--im-plate-strip-size` | 边缘条尺寸（nightflight 用 `100% 1px` 画顶部虚线） | `auto` |
+| `--im-plate-deco` | 印刷底纹（网点 / 横格 / 扫描线，第二层，`repeat`） | `none` |
+| `--im-plate-deco-size` | 底纹网格 | `auto` |
+| `--im-plate-frame` | 内框线（`box-shadow` 第二层，与主题外阴影并列） | `0 0 0 0 transparent` |
+| `--im-plate-clip` | 切角（`clip-path`） | `none` |
+| `--im-card-strip` | 状态卡强调条（左侧竖条） | `none` |
+| `--im-card-frame` | 状态卡内框线 | `0 0 0 0 transparent` |
+
+角标是一层独立机制：`hero-inner::after` 在**第 1 列第 1 行**靠右上角，负 margin 外扩 `--im-plate-pad-x`，
+正好骑在纸面右上边缘。内容由 `--im-plate-tag` 提供，缺省 `none`（不生成盒子）：
+
+`--im-tag-bg` / `--im-tag-ink` / `--im-tag-border` / `--im-tag-radius` / `--im-tag-pad` /
+`--im-tag-size` / `--im-tag-weight` / `--im-tag-tracking` / `--im-tag-transform`。
+
+### 9.2 十四套配方
+
+| 主题 | 卡片是什么 | 语言 |
+| --- | --- | --- |
+| nova | 玻璃面板 | 顶部冷光 + 状态卡青色脊线 |
+| dusk | 委托信笺 | 横格信纸 + 赭金书脊 + `COMMISSION` 印章条 |
+| grimoire | 魔法书页 | 距边 6px 的金线内框 + 顶部暖光 + `GRIMOIRE` |
+| aurum | 金箔铭牌 | 内嵌金线 + 左侧金脊 + `AURUM` |
+| codex | 古籍抄本 | 双金线 + 深色书脊 + `CODEX` |
+| broadcast | 新闻纸 | 顶部 10px 黑色报头 + `LIVE` 白字黑底 |
+| riot | 朋克海报 | 顶部 12px 黑带 + `RIOT` 黑底白字（红色错位块沿用纸面阴影） |
+| riso | 孔版印刷 | 6px 网点 + 顶部酸黄条 + `RISO` 酸黄底 |
+| endfield | 现场终端 | 左侧 4px 信号黄脊 + `ENDFIELD` 黄底黑字 |
+| zerohour | HUD 面板 | 左下 24px 斜切 + 扫描线 + 顶部荧光绿线 + `ZERO HOUR` |
+| nightflight | 登机牌 | 顶部 1px 虚线 + 虚线角标 `BOARDING` |
+| steam | 客户端面板 | 左侧 3px 蓝脊 + 顶部 1px 高光 |
+| summer | 旅行贴纸 | 顶部 6px 青色带（跟圆角裁切）+ 圆形酸黄 `SUMMER` 贴纸 |
+| mnemo | 索引卡 | 27px 横格线 + 紫脊 + 紫色 `MEMO` 标签 |
+
+### 9.3 踩到的坑（下一轮别再踩）
+
+1. **`hero-inner::after` 被主题重度占用**。窗口版把它当角饰：riso 132×132 方块 + `inset:0` 紫色洗色，
+   nightflight 64×64，grimoire 竖排字，还有 `html[data-fx-hero="plate"]` 的 `!important` 尺寸。
+   角标层必须把 `width/height/aspect-ratio/padding/inset/margin/writing-mode` 全部 `!important` 重置，
+   否则 390px 长的黄条、竖排字、正方形大块都会出现。
+2. **纸面背景被主题 `!important` 钉死**。broadcast 用 `background-color/image !important` 画 grain，
+   `background` 简写会整条失效。必须逐条属性 + `!important`，并接受窗口版纸纹在沉浸模式不保留。
+3. **定位方式**。`position:absolute; right:-pad-x` 是相对**整个容器**（1120px），而纸面只占第 1 列（≤620px），
+   角标会飞到状态卡上方。改成 grid 定位（`grid-column:1; grid-row:1; justify-self:end; align-self:start`），
+   列宽怎么变都贴角。
+4. **`aspect-ratio: 1`**（nightflight）会把单行角标撑成方块；**`writing-mode: vertical-rl`**（grimoire）会竖排。
+5. **`border-radius` 也要 `!important`**：主题窗口版纸面是直角，会盖掉 summer 的 16px 圆角。
+
+### 9.4 验收
+
+```bash
+node tools/calm-probe.js --size=1440x900 --shots=../_shots/x   # 14 主题成品图 + 几何
+node tools/immersive-audit.js                                   # 196/196
+node tools/layout-fit.js --size=1366x768 --themes=<all>         # 14/14
+node tools/theme-slot-check.js --strict                         # 共享层无主题 id
+```
+
+### 9.5 审计工具的一处修正
+
+`tools/lib/legibility.js` 的「隐藏字形」作用域原本只写 `html.is-fullscreen`。沉稳模式不再依赖全屏后，
+这条规则匹配不到，标题的 `-webkit-text-fill-color: currentColor !important` 把字留住，
+差异帧量到的是抗锯齿边缘，zerohour 被判 1.02:1（实际白字黑底）。补上
+`html[data-theme].calm .view-home .hero-inner .is-im-inkless` 作用域后恢复 196/196。
+
+### 9.6 修订（2026-12-02 晚 · 根据 Owner 截图）
+
+**① riso：标题去重影。** 首页标题原来挂 `text-shadow: 6px 6px 0 rgba(43,47,168,.9)`，
+34px 字号上这条重影直接压住笔画，名字读成双重曝光（Owner：字体不清晰）。改为 `none`，
+套印感交给网点、酸黄条、纸面蓝偏移块。分享卡 `sc-title` 的双色 ghost
+（蓝 + 酸黄）同样糊字，降为单色 `2px 2px rgba(47,63,212,.32)`。
+
+**② summer：照封面重做。** 原来只是「白卡 + 顶部 6px 青条 + 圆形贴纸」，和封面
+（细网格、青色斜线、大圆弧、左右黄竖条、黑块酸黄字）不是一套语言。现在：
+- 底色 `#fdfdfb`、直角（`2px`）、`1px` 半透明青边；
+- `--im-plate-deco` 四层：26px 青色网格横 / 竖、一条 114° 斜线、右上 118px 圆弧；
+- `--im-plate-strip` 左右各 9px 酸黄竖条（封面是**两侧**都封边，只做右侧会让左三分之一空成白纸）；
+- 角标黑底酸黄字（呼应封面 `SUMMER` 黑块），去掉圆形贴纸。
+
+**③ 左右对称：单侧脊线的六套主题补右侧细线。** dusk / aurum / codex / steam / endfield / mnemo
+原来只有左侧脊线，右侧只有 1px 边框，卡片读起来左重右轻。`--im-plate-strip` 改成
+「左粗 + 右 1px 同色 0.40–0.45」的双线渐变，仍是书脊语言，但四边都有收口。
+
+> 多条 `--im-plate-deco` 是允许的：`background-size` / `background-repeat` 用同层数的逗号列表即可，
+> 共享层的 `no-repeat, var(--im-plate-deco-repeat, repeat)` 会自动拼成对应层数。
+
+**回归**：`immersive-audit` 196/196、`layout-fit` 1366 下 14/14、`calm-probe` 1440 全主题出图。

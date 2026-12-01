@@ -358,6 +358,14 @@ html[data-theme="broadcast"] {
   --im-plate-radius: 0;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · news sheet. A black masthead band across the top edge
+     and a live stamp in the corner. No rounding anywhere. */
+  --im-plate-strip: linear-gradient(180deg, #141414 0 10px, transparent 10px);
+  --im-plate-tag: "LIVE";
+  --im-tag-bg: #141414;
+  --im-tag-ink: #f3f3f0;
+  --im-tag-pad: 7px 12px 6px;
   --im-plate-shadow: 0 28px 60px -42px rgba(20, 20, 20, .65);
   --im-plate-ink: #141414;
   --im-plate-ink-dim: #5f5f5b;

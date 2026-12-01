@@ -368,6 +368,15 @@ html[data-theme="aurum"] {
   --im-plate-radius: 2px;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · gold nameplate. A bevelled rule inside the plate, a gilt
+     spine, a struck mark in the corner. */
+  --im-plate-frame: inset 0 0 0 6px #101613, inset 0 0 0 7px rgba(232, 201, 138, .55);
+  --im-plate-strip: linear-gradient(90deg, rgba(232, 201, 138, .8) 0 3px, transparent 3px calc(100% - 1px), rgba(232, 201, 138, .42) calc(100% - 1px));
+  --im-plate-tag: "AURUM";
+  --im-tag-bg: #101613;
+  --im-tag-border: 1px solid rgba(232, 201, 138, .35);
+  --im-tag-ink: #e8c98a;
   --im-plate-shadow: 0 30px 80px -50px #000;
   --im-plate-ink: #ede3cd;
   --im-plate-ink-dim: rgba(237, 227, 205, .8);

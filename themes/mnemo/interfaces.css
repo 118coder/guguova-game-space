@@ -344,6 +344,14 @@ html[data-theme="mnemo"] {
   --im-plate-radius: 10px;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · index card. Ruled lines, a plum spine, a filing tab in
+     the corner. */
+  --im-plate-deco: repeating-linear-gradient(180deg, transparent 0 26px, rgba(91, 74, 140, .10) 26px 27px);
+  --im-plate-strip: linear-gradient(90deg, rgba(91, 74, 140, .55) 0 3px, transparent 3px calc(100% - 1px), rgba(91, 74, 140, .40) calc(100% - 1px));
+  --im-plate-tag: "MEMO";
+  --im-tag-bg: #5b4a8c;
+  --im-tag-ink: #fbf9fd;
   --im-plate-shadow: 0 30px 70px -44px rgba(36, 31, 51, .6);
   --im-plate-ink: #241f33;
   --im-plate-ink-dim: #5d5673;

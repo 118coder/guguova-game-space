@@ -377,6 +377,14 @@ html[data-theme="riot"] {
   --im-plate-radius: 0;
   --im-plate-pad: 24px;
   --im-plate-pad-x: 28px;
+
+  /* CARD CHARACTER · gig poster. A black band at the top and a pasted label
+     in the corner; the red offset block is already the plate shadow. */
+  --im-plate-strip: linear-gradient(180deg, #111111 0 12px, transparent 12px);
+  --im-plate-tag: "RIOT";
+  --im-tag-bg: #111111;
+  --im-tag-ink: #faf6ed;
+  --im-tag-pad: 7px 13px 6px;
   --im-plate-shadow: 8px 8px 0 #cf0017;
   --im-plate-ink: #111111;
   --im-plate-ink-dim: #5e594f;

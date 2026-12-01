@@ -341,6 +341,17 @@ html[data-theme="dusk"] {
   --im-plate-radius: 2px;
   --im-plate-pad: 26px;
   --im-plate-pad-x: 30px;
+
+  /* CARD CHARACTER · commission letter. Ruled writing paper, a gilt spine on
+     the left, a stamped line in the empty corner. */
+  --im-plate-strip: linear-gradient(90deg, #b58a4b 0 2px, transparent 2px calc(100% - 1px), rgba(181, 138, 75, .42) calc(100% - 1px));
+  --im-plate-deco: repeating-linear-gradient(180deg, transparent 0 27px, rgba(181, 138, 75, .13) 27px 28px);
+  --im-plate-frame: inset 0 0 0 1px rgba(181, 138, 75, .30);
+  --im-plate-tag: "COMMISSION";
+  --im-tag-bg: #fdf6e8;
+  --im-tag-border: 1px solid rgba(181, 138, 75, .40);
+  --im-tag-ink: #8a5a2b;
+  --im-tag-tracking: .22em;
   --im-plate-shadow: 0 30px 70px -40px rgba(48, 37, 26, .62);
   --im-plate-ink: #30251a;
   --im-plate-ink-dim: #6a5740;

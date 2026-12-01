@@ -526,6 +526,13 @@ html[data-theme="endfield"] {
   --im-plate-radius: 0;
   --im-plate-pad: 26px;
   --im-plate-pad-x: 30px;
+
+  /* CARD CHARACTER · field terminal. A signal-yellow spine and a stamped id
+     in the corner; the hard offset block is already the plate shadow. */
+  --im-plate-strip: linear-gradient(90deg, #fffa00 0 4px, transparent 4px calc(100% - 1px), rgba(255, 250, 0, .45) calc(100% - 1px));
+  --im-plate-tag: "ENDFIELD";
+  --im-tag-bg: #fffa00;
+  --im-tag-ink: #161616;
   --im-plate-shadow: 6px 6px 0 rgba(22, 22, 22, .82);
   --im-plate-ink: #161616;
   --im-plate-ink-dim: #4d4d4d;

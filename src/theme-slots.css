@@ -187,15 +187,23 @@ html.calm .view-home .hero-inner {
      cover. */
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(240px, 320px);
-  justify-content: space-between;
+  /* The left cluster takes whatever is left after the status card and one
+     readable gap, capped at a comfortable measure so a 54-character title
+     does not stretch the plate into a banner with a stranded headline. A
+     fixed 560px column plus `space-between` is what opened a 270–300px hole
+     between two panels that are meant to read as one row. */
+  grid-template-columns: minmax(0, 620px) clamp(250px, 24vw, 318px);
+  justify-content: center;
   align-items: end;
-  column-gap: clamp(28px, 5vw, 80px);
+  /* The plate overhangs column 1 by --im-plate-pad-x, so the column gap has
+     to carry that overhang AND the visible space between the two surfaces —
+     otherwise the plate's edge slides under the status card. */
+  column-gap: calc(var(--im-plate-pad-x, 28px) + clamp(14px, 1.6vw, 26px));
   /* Zero row gap: the status card is two stacked halves and must read as
      one surface. The left cluster spaces itself with margins. */
   row-gap: 0;
   flex: 0 0 auto;
-  width: min(1180px, 92vw) !important;
+  width: min(1120px, 92vw) !important;
   max-width: none !important;
   height: auto !important;
   min-height: 0;
@@ -203,6 +211,15 @@ html.calm .view-home .hero-inner {
      claims that space instead of letting the plate slide under the strip. */
   margin: 0 auto calc(var(--im-plate-pad, 24px) + clamp(8px, 1.2vh, 16px));
   padding: 0 !important;
+  /* The plate and the card both hang outside the grid box by
+     --im-plate-pad. A theme's windowed `.hero-inner` clips that overhang
+     (dusk and steam: overflow:hidden, plus dusk's torn-paper clip-path), and
+     the clip ate the whole padding ring: the title sat on the card's left
+     border and the action row on its bottom border. The ring is the card's
+     breathing room, so nothing may clip it here. */
+  overflow: visible !important;
+  clip-path: none !important;
+  transform: none !important;
   background: none !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -237,11 +254,104 @@ html.calm .view-home .hero-inner::before {
   max-width: none;
   max-height: none;
   z-index: -1;
-  background: var(--im-plate-bg, transparent);
+  /* Three paint layers, bottom first: the theme's material, an optional
+     print texture (screen dots, ruled paper, scanlines), then an optional
+     edge strip (a spine, a masthead band). A layer a theme leaves out is
+     `none`, which is a legal image and paints nothing.
+     Declared per property with !important: a theme's windowed plate pins its
+     own grain and colour with !important (broadcast), and a shorthand here
+     lost the whole declaration to it. */
+  background-color: var(--im-plate-bg, transparent) !important;
+  background-image:
+    var(--im-plate-strip, none),
+    var(--im-plate-deco, none) !important;
+  background-size:
+    var(--im-plate-strip-size, auto),
+    var(--im-plate-deco-size, auto) !important;
+  background-repeat:
+    no-repeat,
+    var(--im-plate-deco-repeat, repeat) !important;
+  background-position: 0 0, 0 0 !important;
   border: var(--im-plate-border, 0);
-  border-radius: var(--im-plate-radius, 0);
-  box-shadow: var(--im-plate-shadow, none);
+  border-radius: var(--im-plate-radius, 0) !important;
+  /* Two shadow lists: the theme's drop shadow, then an optional inner rule
+     (a gold double line, a plate's bevelled edge). The zero-alpha
+     placeholder keeps the comma list valid when either side is missing —
+     `none` cannot be mixed with real shadows. Forced, because a theme's
+     windowed plate paints a two-colour misregistration here with
+     !important, and that offset block reads as a stray coloured border
+     around a card. */
+  box-shadow:
+    var(--im-plate-shadow, 0 0 0 0 transparent),
+    var(--im-plate-frame, 0 0 0 0 transparent) !important;
   clip-path: var(--im-plate-clip, none);
+  pointer-events: none;
+}
+
+/* THE CARD'S LABEL.
+   A small stamped tag on the plate's top-right corner — the commission
+   number on a letter, the issue line on a poster, the gate on a boarding
+   pass. It is the one piece of furniture that survives on every theme
+   because it sits in the corner the identity cluster never uses: the
+   eyebrow starts at the left, the title is left-aligned, and the whole
+   right half of the top edge is empty.
+   `content` defaults to `none`, so a theme that says nothing gets no tag
+   at all rather than an empty coloured box. */
+html.calm .view-home .hero-inner::after {
+  content: var(--im-plate-tag, none) !important;
+  display: block !important;
+  /* Grid placement, not absolute: the plate is column 1 only, so an
+     absolutely positioned tag anchored to the container's right edge landed
+     over the status card (and on themes that set `inset: 0` on this
+     pseudo-element it stretched into a full-column colour block). Sitting in
+     row 1 of column 1 with a negative ring puts it exactly on the plate's
+     top-right corner, whatever the column width turns out to be. */
+  position: relative !important;
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  justify-self: end !important;
+  align-self: start !important;
+  inset: auto !important;
+  z-index: -1;
+  /* A theme's windowed hero uses this pseudo-element as a 88–132px corner
+     decal and pins its size with !important (riso also adds an `inset: 0`
+     wash). The tag is a text box, so every box property is forced back to
+     content sizing here. */
+  width: auto !important;
+  height: auto !important;
+  /* A square aspect ratio is the usual shape for the windowed corner decal
+     (nightflight's 64×64 block); on a one-line tag it inflates the box into a
+     tall plate with the word stranded at its top. */
+  aspect-ratio: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  box-sizing: content-box !important;
+  /* The negative top margin keeps the tag out of the row's height budget:
+     its box hangs above the cluster instead of pushing the eyebrow down. */
+  margin: calc(var(--im-plate-pad, 24px) * -1) calc(var(--im-plate-pad-x, 28px) * -1) 0 0 !important;
+  padding: var(--im-tag-pad, 6px 10px 5px) !important;
+  background: var(--im-tag-bg, transparent) !important;
+  border: var(--im-tag-border, 0) !important;
+  border-radius: var(--im-tag-radius, 0) !important;
+  box-shadow: var(--im-tag-shadow, none) !important;
+  clip-path: var(--im-tag-clip, none);
+  color: var(--im-tag-ink, var(--im-plate-ink, #f7f4ee)) !important;
+  font-family: var(--im-label-font, var(--font-ui, sans-serif));
+  font-size: var(--im-tag-size, 9.5px);
+  font-weight: var(--im-tag-weight, 600);
+  letter-spacing: var(--im-tag-tracking, .2em);
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: none !important;
+  white-space: nowrap;
+  /* A few themes set the windowed corner decal to vertical type (grimoire's
+     spine label). A one-line stamp has to stay horizontal. */
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+  transform: var(--im-tag-transform, none);
+  transform-origin: top right;
+  opacity: 1 !important;
   pointer-events: none;
 }
 
@@ -274,29 +384,46 @@ html.calm .view-home .hero-inner > .status-card { order: 6 !important; grid-row:
 html.calm .view-home .hero-inner > .status-card {
   display: flex;
   flex-direction: column;
+  /* Playtime at the top, the switch on the floor: the card is a panel, not a
+     paragraph, and its two halves should not drift toward each other. */
+  justify-content: space-between;
   grid-column: 2;
   /* Five cluster rows, so the card spans all of them. */
   grid-row: 1 / span 5;
+  /* Same negative ring as the plate on the floor edge only: the card's last
+     row is a control row, so resting it on the plate's floor puts 继续游戏 and
+     开启缩放 on one baseline. Stretched to the plate's full height the card
+     had 140px of invented emptiness in the middle. */
   align-self: end;
   width: 100%;
   min-width: 0;
-  margin: 0 !important;
+  margin: 0 0 calc(var(--im-plate-pad, 24px) * -1) !important;
   overflow: hidden;
   text-align: left;
   text-shadow: none;
-  background: var(--im-card-bg, rgba(8, 10, 14, .58));
+  /* Same layering as the plate: an optional spine stripe, then the theme's
+     own surface. The stripe is how a client panel (steam's blue rule), a
+     print card (riso's ink edge) or a terminal (zerohour's phosphor line)
+     states its family without adding a border the layout did not plan for. */
+  background:
+    var(--im-card-strip, none) 0 0 / var(--im-card-strip-size, auto) no-repeat,
+    var(--im-card-bg, rgba(8, 10, 14, .58));
   border: var(--im-card-border, 1px solid rgba(255, 255, 255, .18));
   border-radius: var(--im-card-radius, 14px);
   color: var(--im-card-ink, inherit);
-  box-shadow: var(--im-card-shadow, none);
+  box-shadow:
+    var(--im-card-shadow, 0 0 0 0 transparent),
+    var(--im-card-frame, 0 0 0 0 transparent);
 }
 html.calm .view-home .status-card > .progress-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 auto;
   width: 100%;
   margin: 0 !important;
-  padding: clamp(10px, 1.4vh, 14px) clamp(12px, 1.4vw, 16px) clamp(9px, 1.2vh, 12px);
+  padding: clamp(12px, 1.6vh, 18px) clamp(14px, 1.3vw, 18px) clamp(10px, 1.2vh, 14px);
 }
 html.calm .view-home .status-card > .hero-scale {
   width: 100%;
@@ -344,10 +471,33 @@ html.calm .view-home .hero-inner .kicker-dot,
 html.calm .view-home .hero-inner .kicker-sep {
   opacity: 1 !important;
 }
+/* The eyebrow's own marks are marks, not word plates. The blanket reset below
+   used to flatten them too: `.kicker-dot` lost `border-radius` and its fill,
+   so every theme showed a hollow box where the status dot belongs. Size and
+   shape are pinned here, colour stays the theme's (the dash is the fallback). */
+html.calm .view-home .hero-inner > .kicker .kicker-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50% !important;
+  background: var(--im-rule, var(--accent)) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html.calm .view-home .hero-inner > .kicker .kicker-sep {
+  flex: none;
+  width: 1px;
+  height: 10px;
+  border-radius: 0 !important;
+  background: currentColor !important;
+  border: 0 !important;
+  opacity: .32 !important;
+}
 /* Whole-word plates inside the eyebrow. Summer prints #kickerLabel on a
    navy block and would keep it: an ID rule outranks any class selector, so
    the reset has to be !important on the child itself. */
-html.calm .view-home .hero-inner > .kicker span {
+html.calm .view-home .hero-inner > .kicker span:not(.kicker-dot):not(.kicker-sep) {
   padding: 0 !important;
   background: none !important;
   border: 0 !important;
@@ -365,16 +515,34 @@ html.calm .view-home .hero-inner > .kicker::before {
 /* Some themes scale short titles with :not(.is-long-title) + !important
    (codex 40–72px). The cluster needs one ceiling, so this selector carries
    an extra attribute to outrank them without touching their files. */
+/* --logo-fit is the app's own width-fitting ratio (app.js fitLogo). The old
+   rule declared a bare clamp with !important, which outranked every theme's
+   `calc(... * var(--logo-fit))` — so the fit loop could no longer shrink
+   anything, and a long title either broke into an orphan line (dusk) or ran
+   400px past the card and under the status card (nova, whose `.logo` is
+   nowrap). The ceiling stays; the ratio has to survive inside it. */
 html[data-theme].calm .view-home .hero-inner .hero-logo,
 html[data-theme].calm body.layout-rail .view-home .hero-inner .hero-logo {
-  font-size: clamp(24px, 2.5vw, var(--im-title-ceiling, 34px)) !important;
-  line-height: 1.05;
+  font-size: calc(clamp(23px, 2.35vw, var(--im-title-ceiling, 34px)) * var(--logo-fit, 1)) !important;
+  line-height: 1.12;
   max-width: 100%;
-  margin-top: 2px !important;
+  margin-top: clamp(8px, 1.1vh, 14px) !important;
   padding: 0 !important;
+  /* A title wraps on the plate. nowrap is a windowed-headline rule: on a card
+     it either spills over the border or forces the fit loop to shrink the
+     name into unreadable small type. */
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-wrap: balance;
   color: inherit !important;
   -webkit-text-fill-color: currentColor !important;
   background: none !important;
+  /* summer hangs a 10px cyan spine off the head's right border; on the plate
+     it read as a stray blue tab glued to the card's edge. The head is type
+     here, so it may not bring a box with it. */
+  border: 0 !important;
+  outline: 0 !important;
 }
 /* Secondary ink is a colour, never an opacity: a global opacity multiplies
    with the theme's own muted alpha and lands under 3:1 on artwork, which is
@@ -383,6 +551,16 @@ html[data-theme].calm body.layout-rail .view-home .hero-inner .hero-logo {
    exposure); on a plate the two copies overlap into a smear. */
 html.calm .view-home .hero-inner > .tagline::before,
 html.calm .view-home .hero-inner > .tagline::after {
+  display: none !important;
+}
+/* The title is type on a card, not a decorated block. Windowed heads carry a
+   lot of furniture around their box — dusk's gold hairline, summer's vertical
+   "夏日轻程" label and its cyan spine, codex's brackets — and on a 620px card
+   that furniture ends up as a stub hanging off the title's edge with nothing
+   to relate to. */
+html.calm .view-home .hero-inner .hero-logo::before,
+html.calm .view-home .hero-inner .hero-logo::after {
+  content: none !important;
   display: none !important;
 }
 html.calm .view-home .hero-inner > .tagline {
@@ -396,21 +574,26 @@ html.calm .view-home .hero-inner > .tagline {
   box-shadow: none !important;
   clip-path: none !important;
   transform: none !important;
-  margin-top: 6px !important;
+  margin-top: clamp(6px, .9vh, 10px) !important;
   font-size: var(--im-tagline-size, 13px);
-  line-height: 1.5;
-  max-width: 44ch;
+  line-height: 1.55;
+  max-width: 40ch;
   color: var(--im-plate-ink-dim, color-mix(in srgb, var(--im-plate-ink, #f7f4ee) 88%, transparent)) !important;
   font-family: var(--im-body-font, inherit);
   letter-spacing: var(--im-body-tracking, .01em);
 }
 html.calm .view-home .hero-inner > .meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   width: auto;
   padding: 0 !important;
   background: none !important;
   border: 0 !important;
   box-shadow: none !important;
-  margin-top: 9px !important;
+  margin-top: clamp(10px, 1.4vh, 15px) !important;
+  gap: 9px;
+  line-height: 1.2;
   font-size: var(--im-meta-size, 11.5px);
   color: var(--im-plate-ink-dim, color-mix(in srgb, var(--im-plate-ink, #f7f4ee) 88%, transparent)) !important;
   font-family: var(--im-label-font, inherit);
@@ -425,16 +608,26 @@ html.calm .view-home .hero-inner > .meta-row :is(span, i) {
    the default is a hairline bracket, paper themes keep their material. */
 html.calm .view-home .hero-inner > .meta-row .age-badge,
 html.calm .view-home .hero-inner > .meta-row .update-badge {
-  padding: var(--im-chip-pad, 2px 8px 3px) !important;
+  display: inline-flex;
+  align-items: center;
+  min-height: 19px;
+  padding: var(--im-chip-pad, 3px 9px 4px) !important;
   background: var(--im-chip-bg, transparent) !important;
   border: var(--im-chip-border, 1px solid currentColor) !important;
   border-radius: var(--im-chip-radius, 2px) !important;
   box-shadow: none !important;
   color: var(--im-chip-ink, inherit) !important;
   font-size: var(--im-chip-size, 10.5px);
+  line-height: 1;
   letter-spacing: var(--im-chip-tracking, .08em);
 }
+/* The separator is a dot, not a glyph: a 3px circle on the muted ink keeps
+   the row one sentence instead of three different chip languages. */
 html.calm .view-home .hero-inner > .meta-row .meta-dot {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
   opacity: 1 !important;
   background: var(--im-plate-ink-dim, currentColor);
 }
@@ -451,7 +644,11 @@ html.calm .view-home .hero-inner > .cta-row {
   align-content: flex-start;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 14px !important;
+  /* The action row is the last thing on the plate, so it gets the largest
+     gap above it: the eye reads eyebrow → title → facts → actions, and an
+     18–22px break is what makes the buttons a group instead of a fourth
+     line of the facts row. */
+  margin-top: clamp(15px, 2vh, 22px) !important;
   background: none !important;
   box-shadow: none !important;
 }
@@ -496,19 +693,33 @@ html.calm .view-home .status-card > .progress-block {
   font-size: 10.5px;
   line-height: 1.35;
 }
+/* The card's one number is the reason the card exists: give it display size
+   and let the label wrap beside it instead of shrinking it. */
 html.calm .view-home .status-card .progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
   font-size: 10.5px;
   color: var(--im-card-muted, color-mix(in srgb, var(--im-card-ink, #f4f0e7) 86%, transparent)) !important;
 }
+html.calm .view-home .status-card .progress-head > span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 html.calm .view-home .status-card .progress-pct {
-  font-size: 14px !important;
-  line-height: 1.1;
+  flex: none;
+  font-size: clamp(17px, 1.45vw, 21px) !important;
+  line-height: 1;
   font-family: var(--im-num-font, inherit);
   letter-spacing: var(--im-num-tracking, .01em);
 }
-html.calm .view-home .status-card .progress-track { height: 4px; }
+html.calm .view-home .status-card .progress-track {
+  height: 5px;
+  margin-top: 9px;
+}
 html.calm .view-home .status-card .progress-sub {
-  margin-top: 3px;
+  margin-top: 2px;
   gap: 4px;
   /* 11px floor: a 10px serif caption on a parchment card renders as grey
      anti-aliasing, not as ink, whatever colour it is declared in. */
@@ -533,38 +744,60 @@ html.calm .view-home .status-card .hero-scale-hint {
 }
 html.calm .view-home .status-card .hero-scale-hint {
   margin-left: auto;
-  opacity: .78;
-  font-size: 10px;
+  /* Opacity on type multiplies with the theme's own muted alpha (iron law
+     29). The hint is the switch's current state, so it is a colour. */
+  opacity: 1 !important;
+  color: var(--im-card-muted, color-mix(in srgb, var(--im-card-ink, #f4f0e7) 86%, transparent)) !important;
+  font-size: 10.5px;
   white-space: nowrap;
 }
 
-/* Theme artwork inside the hero competes with the cover. */
+/* Theme artwork inside the hero competes with the cover. The plate's own
+   ::after is NOT artwork — it is the card's label layer, defined above — so
+   only the hero section's two pseudo-elements are silenced here. */
 html.calm .view-home .hero::before,
-html.calm .view-home .hero::after,
-html.calm .view-home .hero-inner::after {
+html.calm .view-home .hero::after {
   display: none !important;
 }
 
-/* Decorations sized for a tall column paint outside the card. */
+/* Decorations sized for a tall column paint outside the card.
+   The playtime block is the case that bit: in the calm page it lives inside
+   .status-card, so a `.hero-inner > .progress-block` selector matched
+   nothing and four themes kept their windowed ornaments — dusk printed its
+   hard-coded "委托人 · GUGUOVA ATELIER" signature as if it were data, aurum
+   drew a second dark plate inside the card, codex and riso hung a ✦ / + off
+   the block's top edge where the card clipped it in half. */
 html.calm .view-home .hero-inner > .cta-row::before,
 html.calm .view-home .hero-inner > .cta-row::after,
-html.calm .view-home .hero-inner > .progress-block::before,
-html.calm .view-home .hero-inner > .progress-block::after {
+html.calm .view-home .hero-inner .progress-block::before,
+html.calm .view-home .hero-inner .progress-block::after {
+  content: none !important;
   display: none !important;
 }
 
 html.calm .view-home .hero-inner > .activity-strip { display: none; }
 
-/* Narrow window: the clusters stack, the card goes last and full width. */
+/* Narrow window: the clusters stack, the card goes last and full width.
+   The cluster keeps its explicit rows 1–5 here. Resetting them to `auto` let
+   the plate (an explicitly placed grid item at rows 1–5) claim those cells
+   first, and auto-placement then pushed the whole identity cluster into row
+   6 — the plate collapsed to an empty 0px strip and the title floated on the
+   artwork outside its own card. */
 @media (max-width: 1020px) {
   html.calm .view-home .hero-inner {
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
   }
-  html.calm .view-home .hero-inner > .status-card { grid-row: auto; }
-  html.calm .view-home .hero-inner > :is(.kicker, .hero-logo, .tagline, .meta-row, .cta-row) { grid-row: auto; }
-  html.calm .view-home .hero-inner::before { grid-row: 1 / span 5; }
+  html.calm .view-home .hero-inner > .status-card {
+    grid-column: 1;
+    grid-row: 6;
+    align-self: auto;
+    /* The card is its own row under the plate now, so it may not carry the
+       plate's negative ring — it would ride up over the paper's bottom edge. */
+    margin: calc(var(--im-plate-pad, 24px) + 10px) 0 0 !important;
   }
+  html.calm .view-home .hero-inner::before { grid-row: 1 / span 5; }
+}
 
 /* ------------------------------------------------------------
    FOCUS · pad and keyboard get a ring, the mouse does not

@@ -385,11 +385,35 @@ html[data-theme="summer"].calm .view-home .hero-inner > .kicker {
    ============================================================ */
 
 html[data-theme="summer"] {
-  --im-plate-bg: rgba(255, 255, 255, .95);
-  --im-plate-border: 2px solid #1f93c8;
-  --im-plate-radius: 16px;
+  --im-plate-bg: #fdfdfb;
+  /* A printed sheet, not a rounded app card: the cover art is a square-cornered
+     grid page with a hairline rule, so the plate follows it. */
+  --im-plate-border: 1px solid rgba(31, 147, 200, .45);
+  --im-plate-radius: 2px;
   --im-plate-pad: 26px;
   --im-plate-pad-x: 30px;
+
+  /* CARD CHARACTER · summer issue. Straight from the cover: a faint cyan
+     grid, one diagonal rule, one large arc, a solid acid bar down the right
+     edge, and the masthead as a black block with acid type. The previous
+     version was a cyan band on a rounded card, which read as a generic
+     sticker rather than the magazine page the cover promises. */
+  /* Both edges, like the cover: the acid bar frames the page on the left AND
+     the right. A one-sided bar left the card lopsided — the left third read as
+     empty paper while the right edge carried all the weight. */
+  --im-plate-strip: linear-gradient(90deg, #e2f53c 0 9px, transparent 9px calc(100% - 9px), #e2f53c calc(100% - 9px));
+  --im-plate-deco:
+    linear-gradient(90deg, rgba(31, 147, 200, .11) 0 1px, transparent 1px),
+    linear-gradient(0deg, rgba(31, 147, 200, .11) 0 1px, transparent 1px),
+    linear-gradient(114deg, transparent 0 56%, rgba(31, 147, 200, .44) 56% 56.35%, transparent 56.35%),
+    radial-gradient(circle at 100% 0%, transparent 0 118px, rgba(31, 147, 200, .34) 118px 118.9px, transparent 118.9px);
+  --im-plate-deco-size: 26px 26px, 26px 26px, 100% 100%, 100% 100%;
+  --im-plate-deco-repeat: repeat, repeat, no-repeat, no-repeat;
+  --im-plate-tag: "SUMMER";
+  --im-tag-bg: #101820;
+  --im-tag-ink: #e2f53c;
+  --im-tag-radius: 0;
+  --im-tag-pad: 7px 12px 6px;
   --im-plate-shadow: 0 30px 70px -40px rgba(16, 24, 32, .5);
   --im-plate-ink: #101820;
   --im-plate-ink-dim: #3d4d58;
