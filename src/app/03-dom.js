@@ -200,6 +200,8 @@
     editorDelete: $('#editorDelete'),
     fExe: $('#fExe'),
     fPickExe: $('#fPickExe'),
+    fExe2: $('#fExe2'),
+    fPickExe2: $('#fPickExe2'),
     fLauncher: $('#fLauncher'),
     fPickLauncher: $('#fPickLauncher'),
     fGenrePick: $('#fGenrePick'),

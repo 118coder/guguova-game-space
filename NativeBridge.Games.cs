@@ -85,7 +85,8 @@ public sealed partial class NativeBridge
             game.LauncherPath ?? "",
             game.Hidden,
             game.CardPosition ?? "",
-            game.CardZoom);
+            game.CardZoom,
+            game.ExePath2 ?? "");
     }
 
     /// <summary>The last five real sessions, oldest first — the detail sheet
@@ -270,6 +271,15 @@ public sealed partial class NativeBridge
                 };
             }
 
+            // Optional second body exe: same game, another build. It is never
+            // launched from here; it only widens playtime identity (issue #48).
+            var exePath2 = GetPath(args, "exePath2");
+            if (!string.IsNullOrWhiteSpace(exePath2))
+            {
+                if (!File.Exists(exePath2)) return new { ok = false, error = "第二游戏程序不存在" };
+                game.ExePath2 = exePath2!;
+            }
+
             game.TypeRecipe = NormalizeTypeRecipe(GetString(args, "typeRecipe"));
             var heroPosition = GetString(args, "heroPosition");
             if (!string.IsNullOrWhiteSpace(heroPosition)) game.HeroPosition = NormalizeHeroPosition(heroPosition);
@@ -389,6 +399,13 @@ public sealed partial class NativeBridge
                 if (!string.IsNullOrWhiteSpace(launcherPath) && !File.Exists(launcherPath))
                     return new { ok = false, error = "启动器程序不存在" };
                 game.LauncherPath = launcherPath?.Trim() ?? "";
+            }
+            // Empty string clears the optional second body exe.
+            if (TryGetString(args, "exePath2", out var exePath2))
+            {
+                if (!string.IsNullOrWhiteSpace(exePath2) && !File.Exists(exePath2))
+                    return new { ok = false, error = "第二游戏程序不存在" };
+                game.ExePath2 = exePath2?.Trim() ?? "";
             }
             if (args.TryGetProperty("hidden", out var hiddenProp)
                 && hiddenProp.ValueKind is JsonValueKind.True or JsonValueKind.False)

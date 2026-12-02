@@ -392,6 +392,8 @@ public static class BackupService
         if (string.IsNullOrWhiteSpace(target.HeroPath)) target.HeroPath = incoming.HeroPath;
         if (string.IsNullOrWhiteSpace(target.CoverPath)) target.CoverPath = incoming.CoverPath;
         if (string.IsNullOrWhiteSpace(target.ExePath)) target.ExePath = incoming.ExePath;
+        if (string.IsNullOrWhiteSpace(target.ExePath2) && !string.IsNullOrWhiteSpace(incoming.ExePath2))
+            target.ExePath2 = incoming.ExePath2;
         if (string.IsNullOrWhiteSpace(target.WorkDir)) target.WorkDir = incoming.WorkDir;
         if (string.IsNullOrWhiteSpace(target.LauncherPath)) target.LauncherPath = incoming.LauncherPath;
         // Hidden travels with the pack: a merged-in entry that was hidden on

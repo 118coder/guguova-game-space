@@ -15,6 +15,11 @@ public sealed class GameEntry
     public string AgeRating { get; set; } = "全年龄";
     public string Mode { get; set; } = "单人";
     public string ExePath { get; set; } = "";
+    /// <summary>Optional second game exe for the same entry — a launcher can
+    /// offer two builds of one game and the player picks either one inside it.
+    /// This path is never used for launching; it only lets playtime tracking
+    /// recognise the other build as this same game.</summary>
+    public string ExePath2 { get; set; } = "";
     public string Args { get; set; } = "";
     public string WorkDir { get; set; } = "";
 
@@ -299,7 +304,8 @@ public sealed record GamePayload(
     string LauncherPath,
     bool Hidden,
     string CardPosition,
-    double CardZoom);
+    double CardZoom,
+    string ExePath2);
 
 /// <summary>Result of turning a dropped file/folder into one launchable exe.</summary>
 public sealed record DropResolution(bool Ok, string? Error, string? ExePath, string? Name, string? WorkDir);

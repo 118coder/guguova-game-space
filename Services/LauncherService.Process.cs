@@ -124,20 +124,34 @@ public sealed partial class LauncherService
         job?.Dispose();
     }
 
-    /// <summary>PIDs of currently running processes whose exe path equals the
-    /// game body path — the pre-existing set the body watch must ignore.</summary>
+    /// <summary>Every exe path that counts as this game's body. A launcher may
+    /// offer two builds of the same game (issue #48) and the player starts
+    /// either one from inside it; both must be recognised as this game. The
+    /// second path is identity only — launching always uses ExePath / the
+    /// registered launcher.</summary>
+    private static IEnumerable<string> BodyExePaths(GameEntry game)
+    {
+        if (!string.IsNullOrWhiteSpace(game.ExePath)) yield return game.ExePath;
+        if (!string.IsNullOrWhiteSpace(game.ExePath2) &&
+            !string.Equals(game.ExePath2, game.ExePath, StringComparison.OrdinalIgnoreCase))
+            yield return game.ExePath2;
+    }
+
+    /// <summary>PIDs of currently running processes whose exe path equals one
+    /// of the game body paths — the pre-existing set the watch must ignore.</summary>
     private static IEnumerable<int> BodyProcessPids(GameEntry game)
     {
         var result = new List<int>();
-        var expected = SafeFullPath(game.ExePath);
-        if (string.IsNullOrEmpty(expected)) return result;
+        var expected = new HashSet<string>(
+            BodyExePaths(game).Select(SafeFullPath).Where(p => p != null)!,
+            StringComparer.OrdinalIgnoreCase);
+        if (expected.Count == 0) return result;
         foreach (var process in Process.GetProcesses())
         {
             try
             {
                 var path = process.MainModule?.FileName;
-                if (!string.IsNullOrEmpty(path) &&
-                    string.Equals(SafeFullPath(path), expected, StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(path) && expected.Contains(SafeFullPath(path)!))
                     result.Add(process.Id);
             }
             catch
@@ -150,14 +164,13 @@ public sealed partial class LauncherService
 
         // Same blindness as FindBodyProcess: a protected previous instance must
         // still count as "already there", or the watch would adopt it.
-        var name = Path.GetFileName(game.ExePath);
-        if (!string.IsNullOrEmpty(name))
+        var names = BodyExePaths(game).Select(Path.GetFileName)
+            .Where(n => !string.IsNullOrEmpty(n)).ToArray();
+        foreach (var (pid, exeName) in ProcessSnapshot.Enumerate())
         {
-            foreach (var (pid, exeName) in ProcessSnapshot.Enumerate())
-            {
-                if (string.Equals(exeName, name, StringComparison.OrdinalIgnoreCase) && !result.Contains(pid))
-                    result.Add(pid);
-            }
+            if (names.Any(n => string.Equals(exeName, n, StringComparison.OrdinalIgnoreCase)) &&
+                !result.Contains(pid))
+                result.Add(pid);
         }
 
         return result;
@@ -169,8 +182,9 @@ public sealed partial class LauncherService
     /// `known`).</summary>
     private Process? FindBodyProcess(GameEntry game, HashSet<int> known, DateTime launchedAt)
     {
-        var expected = SafeFullPath(game.ExePath);
-        var expectedName = string.IsNullOrWhiteSpace(game.ExePath) ? null : Path.GetFileName(game.ExePath);
+        var candidates = BodyExePaths(game)
+            .Select(p => (Path: SafeFullPath(p), Name: Path.GetFileName(p)))
+            .ToArray();
 
         foreach (var process in Process.GetProcesses())
         {
@@ -192,11 +206,12 @@ public sealed partial class LauncherService
                         denied = true;
                     }
 
-                    if (!string.IsNullOrEmpty(path) && expected != null)
+                    if (!string.IsNullOrEmpty(path))
                     {
-                        keep = string.Equals(SafeFullPath(path), expected, StringComparison.OrdinalIgnoreCase);
+                        keep = candidates.Any(c => c.Path != null &&
+                            string.Equals(SafeFullPath(path), c.Path, StringComparison.OrdinalIgnoreCase));
                     }
-                    else if (denied && expectedName != null)
+                    else if (denied)
                     {
                         // Anti-cheat processes (DNF's ACE, many Korean MMOs) refuse
                         // both MainModule and StartTime, so requiring a start time
@@ -204,7 +219,8 @@ public sealed partial class LauncherService
                         // the body never matched and 计时 never started. `known`
                         // already holds every same-named PID that existed before
                         // this launch, so a name match is identity enough.
-                        keep = string.Equals(process.ProcessName + ".exe", expectedName, StringComparison.OrdinalIgnoreCase)
+                        keep = candidates.Any(c => c.Name != null &&
+                            string.Equals(process.ProcessName + ".exe", c.Name, StringComparison.OrdinalIgnoreCase))
                             && StartedAfterOrUnknown(process, launchedAt.AddSeconds(-10));
                     }
                 }
@@ -224,11 +240,12 @@ public sealed partial class LauncherService
         // DNF's launcher hands the game to a protected process exactly like
         // that, and the body watch then timed out with the game on screen.
         // The snapshot reads the exe name from the kernel with no handle at all.
-        if (expectedName != null)
+        var bodyNames = candidates.Where(c => c.Name != null).Select(c => c.Name).ToArray();
+        if (bodyNames.Length > 0)
         {
             foreach (var (pid, exeName) in ProcessSnapshot.Enumerate())
             {
-                if (!string.Equals(exeName, expectedName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!bodyNames.Any(n => string.Equals(exeName, n, StringComparison.OrdinalIgnoreCase))) continue;
                 if (known.Contains(pid)) continue;
                 try
                 {
@@ -369,12 +386,11 @@ public sealed partial class LauncherService
         // The exe path recorded by the scanner is the best identity we have:
         // it survives renaming and does not depend on the client's window title.
         var game = _store.Find(gameId);
-        var expected = game != null && !string.IsNullOrWhiteSpace(game.ExePath)
-            ? SafeFullPath(game.ExePath)
-            : null;
-        var expectedName = game != null && !string.IsNullOrWhiteSpace(game.ExePath)
-            ? Path.GetFileName(game.ExePath)
-            : null;
+        var candidates = game == null
+            ? Array.Empty<(string? Path, string Name)>()
+            : BodyExePaths(game)
+                .Select(p => (Path: SafeFullPath(p), Name: Path.GetFileName(p)))
+                .ToArray();
 
         foreach (var process in Process.GetProcesses())
         {
@@ -400,9 +416,9 @@ public sealed partial class LauncherService
                     {
                         if (!Path.GetFileName(path).Contains("steam", StringComparison.OrdinalIgnoreCase))
                         {
-                            var match = expected != null &&
-                                string.Equals(SafeFullPath(path), expected, StringComparison.OrdinalIgnoreCase);
-                            if (!match && expected == null)
+                            var match = candidates.Any(c => c.Path != null &&
+                                string.Equals(SafeFullPath(path), c.Path, StringComparison.OrdinalIgnoreCase));
+                            if (!match && candidates.Length == 0)
                             {
                                 // No recorded path (eg. the folder moved): fall back to the
                                 // file name of any library entry, which is still specific.
@@ -415,13 +431,14 @@ public sealed partial class LauncherService
                             if (match) keep = true;
                         }
                     }
-                    else if (denied && expectedName != null)
+                    else if (denied && candidates.Length > 0)
                     {
                         // Name + a recent start time is still a safe identity for an
                         // elevated process; processes that already existed are in
                         // `known` or started before this launch. When even StartTime
                         // is refused (anti-cheat), the name has to be enough.
-                        keep = string.Equals(process.ProcessName + ".exe", expectedName, StringComparison.OrdinalIgnoreCase)
+                        keep = candidates.Any(c => c.Name != null &&
+                            string.Equals(process.ProcessName + ".exe", c.Name, StringComparison.OrdinalIgnoreCase))
                             && StartedAfterOrUnknown(process, launchedAt.AddSeconds(-10));
                     }
                 }
