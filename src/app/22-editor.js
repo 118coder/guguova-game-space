@@ -155,6 +155,7 @@
 
   const DOSSIER_FIELDS = [
     { keys: ['游戏程序', '程序', 'exe'], id: 'fExe', path: true },
+    { keys: ['第二游戏程序', '备用游戏程序', 'exe2'], id: 'fExe2', path: true },
     { keys: ['游戏启动器', '启动器', '登录器'], id: 'fLauncher', path: true },
     { keys: ['名称', '名字', '游戏名'], id: 'fName' },
     { keys: ['中文名', '中文名称', '中文'], id: 'fZh' },
@@ -273,6 +274,7 @@
 
   function resetEditorFields() {
     els.fExe.value = '';
+    els.fExe2.value = '';
     els.fLauncher.value = '';
     els.fName.value = '';
     els.fZh.value = '';
@@ -315,6 +317,7 @@
       els.editorSaveLabel.textContent = '保存修改';
       els.editorDelete.hidden = false;
       els.fExe.value = game.exePath || '';
+      els.fExe2.value = game.exePath2 || '';
       els.fLauncher.value = game.launcherPath || '';
       els.fName.value = game.name || '';
       els.fZh.value = game.zh || '';
@@ -395,6 +398,7 @@
     const payload = {
       id: state.editorId || undefined,
       exePath,
+      exePath2: cleanPath(els.fExe2.value),
       launcherPath: cleanPath(els.fLauncher.value),
       name: els.fName.value.trim(),
       zh: els.fZh.value.trim(),

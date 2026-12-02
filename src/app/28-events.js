@@ -446,6 +446,10 @@
       const path = await window.NovaOverlays.pickerOpen({ filter: 'exe' });
       if (path) els.fLauncher.value = path;
     });
+    els.fPickExe2.addEventListener('click', async () => {
+      const path = await window.NovaOverlays.pickerOpen({ filter: 'exe' });
+      if (path) els.fExe2.value = path;
+    });
 
     /* genre combo · 可输可选：input keeps free typing, the chevron lists the
        types already present in the library. The popup reuses the themed
