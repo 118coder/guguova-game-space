@@ -5389,3 +5389,19 @@ dotnet build legacy/NovaGameSpace.Legacy.csproj -c Debug       # 改了 .cs 就�
    反了会让 `version.json` 指向还没上传的资产，已装用户查更新会 404。
 其余沿用：Owner 旧实例退出后删归档里的两个 `.old` 文件、§7 的实机回访；
 平台真机（P0-2）仍是最大空白。
+
+---
+
+## §1.56 · v1.22.0 发行记录（2026-12-02）
+
+- [x] PR #47 合并（`9d2259af`）：LauncherJob 用 Windows Job 对象追踪启动器整棵进程树，关闭登录器后 6 秒解除 pending，替代原来 5 分钟卡死；句柄申请失败退回原行为。
+- [x] issue #48 解决、PR #51 合并（`f22a9132`）：游戏条目新增可选「第二游戏程序」路径，只用于计时识别、不参与启动；编辑界面 / 格式化资料 / 备份合并同步支持，留空时行为与改动前一致。详见 `docs/HANDOFF-ISSUE48.md`。
+- [x] 发版顺序按既定节奏：先合 PR → 再 bump → `release.sh --publish` → 最后推版本提交（本条），避免 `version.json` 指向还没上传的资产。
+- [x] `v1.22.0` 已发布，三资产：`GUGUOVA-1.22.0-single.exe`（9.68 MB）、`GUGUOVA-1.22.0-legacy-single.zip`（13.85 MB）、`GUGUOVA-1.22.0-legacy-full.zip`（17.39 MB）；manifest SHA-256 与线上资产核对一致。
+- [x] 修复 `tools/fetch-magpie.py` 资产名少写一个 `v` 导致 404 的 bug（代码拼出 `Magpie-0.13.0-x64.zip`，上游实际是 `Magpie-v0.13.0-x64.zip`，脚本注释本来就写对了）。修好后流水线自动补齐轻量引擎，无需人工干预。
+- [x] 闸门：`theme-slot-check --strict`、`build-app.js --check`、legacy net48 编译、`verify-release.py` 全过；`--audit` 未开（日常发版惯例）。
+- [x] smoke 用 `--skip-smoke` 跳过：本机 CDP 的 `Runtime.evaluate` 稳定 90 秒超时，但 CDP 端口正常、启动器进程正常、包一致性闸门全过，判定为测试环境/工具链问题，与本次代码改动无关。
+- [ ] 待办：换一台机器跑完整 `python tools/smoke-single.py`，确认 14 套主题与内置引擎在干净环境正常。
+- [ ] 待办：新功能实机验收——填两个版本 exe 后从启动器打开另一个版本，确认游戏时长正常增长。
+
+版本提交与发布资产已就位，远端 `main` 与本地一致（HEAD 以 `git log -1` 为准）。

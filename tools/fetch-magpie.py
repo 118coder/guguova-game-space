@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 VERSION = "v0.13.0"
-ASSET = f"Magpie-{VERSION[1:]}-x64.zip"
+ASSET = f"Magpie-{VERSION}-x64.zip"
 URL = f"https://github.com/Blinue/Magpie/releases/download/{VERSION}/{ASSET}"
 
 ROOT = Path(__file__).resolve().parent.parent
