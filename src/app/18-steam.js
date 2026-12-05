@@ -907,6 +907,8 @@
     setPrefSwitch(els.settingsTrayRow, els.settingsTraySwitch, state.settings.closeToTray);
     setPrefSwitch(els.settingsAutoBackupRow, els.settingsAutoBackupSwitch, state.settings.autoBackup !== false);
     setPrefSwitch(els.settingsMinimizeRow, els.settingsMinimizeSwitch, state.settings.minimizeOnLaunch !== false);
+    if (els.settingsLauncherTimeout) els.settingsLauncherTimeout.value = String(
+      Math.min(240, Math.max(1, Math.round(Number(state.settings.launcherKillTimeoutMinutes) || 30))));
     setPrefSwitch(els.settingsAutoEngineRow, els.settingsAutoEngineSwitch, state.settings.autoStartEngine === true);
     renderStartupRow();
     renderStartupFullscreenRow();

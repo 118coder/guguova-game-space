@@ -203,6 +203,8 @@
       // '' = follow whatever algorithm Magpie is currently set to.
       scaleAlgorithm: '',
       minimizeOnLaunch: true,
+      // Minutes before a stuck game launcher may be force-closed.
+      launcherKillTimeoutMinutes: 30,
       scalingEngine: 'auto',
       magpiePath: null,
       scalingHotkey: 3137,
@@ -601,6 +603,7 @@
     settingsStartupSwitch: $('#settingsStartupSwitch'),
     settingsMinimizeRow: $('#settingsMinimizeRow'),
     settingsMinimizeSwitch: $('#settingsMinimizeSwitch'),
+    settingsLauncherTimeout: $('#settingsLauncherTimeout'),
     settingsStartupFullscreenRow: $('#settingsStartupFullscreenRow'),
     settingsStartupFullscreenSwitch: $('#settingsStartupFullscreenSwitch'),
     settingsStartupHint: $('#settingsStartupHint'),
@@ -3279,6 +3282,8 @@
         scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(state.settings.scaleWindowH) || 720))),
         scaleAlgorithm: state.settings.scaleAlgorithm || '',
         minimizeOnLaunch: state.settings.minimizeOnLaunch !== false,
+        launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+          Math.round(Number(state.settings.launcherKillTimeoutMinutes) || 30))),
         scalingEngine: state.settings.scalingEngine || 'auto',
         magpiePath: state.settings.magpiePath || null,
         scalingHotkey: state.settings.scalingHotkey || 3137,
@@ -6430,6 +6435,8 @@
     setPrefSwitch(els.settingsTrayRow, els.settingsTraySwitch, state.settings.closeToTray);
     setPrefSwitch(els.settingsAutoBackupRow, els.settingsAutoBackupSwitch, state.settings.autoBackup !== false);
     setPrefSwitch(els.settingsMinimizeRow, els.settingsMinimizeSwitch, state.settings.minimizeOnLaunch !== false);
+    if (els.settingsLauncherTimeout) els.settingsLauncherTimeout.value = String(
+      Math.min(240, Math.max(1, Math.round(Number(state.settings.launcherKillTimeoutMinutes) || 30))));
     setPrefSwitch(els.settingsAutoEngineRow, els.settingsAutoEngineSwitch, state.settings.autoStartEngine === true);
     renderStartupRow();
     renderStartupFullscreenRow();
@@ -8606,6 +8613,13 @@
     if (els.settingsStartupRow) els.settingsStartupRow.addEventListener('click', toggleStartup);
     if (els.settingsStartupFullscreenRow) els.settingsStartupFullscreenRow.addEventListener('click', toggleStartupFullscreen);
     if (els.settingsMinimizeRow) els.settingsMinimizeRow.addEventListener('click', toggleMinimizeSetting);
+    if (els.settingsLauncherTimeout) els.settingsLauncherTimeout.addEventListener('change', () => {
+      const minutes = Math.min(240, Math.max(1, Math.round(Number(els.settingsLauncherTimeout.value) || 30)));
+      els.settingsLauncherTimeout.value = String(minutes);
+      state.settings.launcherKillTimeoutMinutes = minutes;
+      saveSettings();
+      toast(`启动器超时强杀：${minutes} 分钟`, 'check');
+    });
     if (els.settingsHotkeyRow) els.settingsHotkeyRow.addEventListener('click', () => {
       if (state.hotkeyRecording) cancelHotkeyRecording();
       else beginHotkeyRecording();
@@ -11160,6 +11174,8 @@
       scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(boot.settings?.scaleWindowH) || 720))),
       scaleAlgorithm: typeof boot.settings?.scaleAlgorithm === 'string' ? boot.settings.scaleAlgorithm : '',
       minimizeOnLaunch: boot.settings?.minimizeOnLaunch !== false,
+      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+        Math.round(Number(boot.settings?.launcherKillTimeoutMinutes) || 30))),
       scalingEngine: ['auto', 'native', 'off'].includes(boot.settings?.scalingEngine)
         ? boot.settings.scalingEngine : 'auto',
       magpiePath: boot.settings?.magpiePath || null,

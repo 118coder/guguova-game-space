@@ -46,6 +46,8 @@
       // '' = follow whatever algorithm Magpie is currently set to.
       scaleAlgorithm: '',
       minimizeOnLaunch: true,
+      // Minutes before a stuck game launcher may be force-closed.
+      launcherKillTimeoutMinutes: 30,
       scalingEngine: 'auto',
       magpiePath: null,
       scalingHotkey: 3137,

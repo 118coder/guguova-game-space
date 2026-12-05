@@ -1108,6 +1108,8 @@
         scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(state.settings.scaleWindowH) || 720))),
         scaleAlgorithm: state.settings.scaleAlgorithm || '',
         minimizeOnLaunch: state.settings.minimizeOnLaunch !== false,
+        launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+          Math.round(Number(state.settings.launcherKillTimeoutMinutes) || 30))),
         scalingEngine: state.settings.scalingEngine || 'auto',
         magpiePath: state.settings.magpiePath || null,
         scalingHotkey: state.settings.scalingHotkey || 3137,

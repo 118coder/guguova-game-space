@@ -169,6 +169,12 @@ public sealed class PlayerSettings
     /// be what the player sees after a launch.</summary>
     public bool MinimizeOnLaunch { get; set; } = true;
 
+    /// <summary>Minutes to wait for a separated game launcher to produce the
+    /// game body before force-closing it. 30 by default; the player can set
+    /// the value in 设置 → 启动与关闭. Only affects the timeout path: a
+    /// launcher the player already closed is reported at once.</summary>
+    public int LauncherKillTimeoutMinutes { get; set; } = 30;
+
     /// <summary>"auto" (Magpie when it is already running, otherwise native
     /// borderless), "native" (borderless stretch only) or "off".</summary>
     public string ScalingEngine { get; set; } = "auto";

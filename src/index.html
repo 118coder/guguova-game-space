@@ -816,6 +816,12 @@
                 <button class="btn ghost compact" id="settingsMagpiePick" type="button">指定 Magpie.exe</button>
               </div>
             </div>
+            <div class="settings-field">
+              <label for="settingsLauncherTimeout">启动器超时强杀</label>
+              <input id="settingsLauncherTimeout" type="number" min="1" max="240" step="1" inputmode="numeric" style="flex:0 0 110px" aria-label="启动器超时强杀分钟数" />
+              <span>分钟</span>
+            </div>
+            <div class="settings-note">启动器打开后一直没等到游戏本体，超过这个时间才会强制关闭。默认 30 分钟，范围 1–240 分钟。</div>
           </section>
 
           <section class="appearance-section settings-card settings-card--library">

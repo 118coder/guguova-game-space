@@ -32,15 +32,17 @@ public sealed partial class LauncherService
     /// <summary>Entries whose own launcher exe was started but whose game body
     /// process has not appeared yet (separated launcher, see LauncherPath).</summary>
     private readonly HashSet<string> _pendingLauncher = new();
-    /// <summary>The launcher process behind a separated-launcher session. When
-    /// the game body exits, its tree goes too — a one-click .bat that starts a
-    /// bundled game server would otherwise keep the server running (holding
-    /// its ports) and break every later launch.</summary>
+    /// <summary>The launcher process behind a separated-launcher session. The
+    /// PID is remembered so we can tell the launcher apart from the servers it
+    /// spawned. It is NOT a kill target on a normal game exit: the player's
+    /// login launcher must stay open. Only a stuck launcher that never produced
+    /// a game body is force-closed.</summary>
     private readonly Dictionary<string, int> _launcherTreePids = new();
-    /// <summary>The launcher's folder plus the PIDs that already lived there
-    /// before this session. `taskkill /T` needs a live parent chain: a .bat
-    /// that used `start` leaves its server orphaned as soon as cmd exits, so
-    /// the exit path also sweeps only the NEW processes under that folder.</summary>
+    /// <summary>The launcher's folder, its exe path, and the PIDs that already
+    /// lived there before this session. A .bat that used `start` leaves its
+    /// server orphaned as soon as cmd exits, so the exit path sweeps only the
+    /// NEW processes under that folder that are neither the launcher itself
+    /// nor a windowed login process.</summary>
     private readonly Dictionary<string, LauncherTreeScope> _launcherTreeScopes = new();
     /// <summary>Job object holding the launcher tree of a pending separated
     /// launch. Portable launchers hand their window to a second exe and exit,
@@ -52,6 +54,7 @@ public sealed partial class LauncherService
     private sealed class LauncherTreeScope
     {
         public string Root = "";
+        public string LauncherPath = "";
         public HashSet<int> Preexisting = new();
     }
 

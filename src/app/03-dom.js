@@ -313,6 +313,7 @@
     settingsStartupSwitch: $('#settingsStartupSwitch'),
     settingsMinimizeRow: $('#settingsMinimizeRow'),
     settingsMinimizeSwitch: $('#settingsMinimizeSwitch'),
+    settingsLauncherTimeout: $('#settingsLauncherTimeout'),
     settingsStartupFullscreenRow: $('#settingsStartupFullscreenRow'),
     settingsStartupFullscreenSwitch: $('#settingsStartupFullscreenSwitch'),
     settingsStartupHint: $('#settingsStartupHint'),

@@ -343,9 +343,12 @@ async function main() {
       lines: ((document.querySelector('#dossierText') || {}).value || '').split('\\n').filter((line) => line.length)
     })`);
     const labels = dossier.lines.map((line) => line.split(/[：:]/)[0]);
-    check('dossier exports every field (14 labels)', dossier.lines.length === 14, `lines=${dossier.lines.length}`);
-    check('dossier includes 游戏启动器', labels.includes('游戏启动器'), labels.join('/'));
-    check('dossier includes 字标方案', labels.includes('字标方案'), labels.join('/'));
+    // Assert the required fields are all present rather than a fixed line count:
+    // #48 added 第二游戏程序, so a count assertion breaks on every new field.
+    const requiredLabels = ['游戏启动器', '字标方案', '第二游戏程序'];
+    const missingLabels = requiredLabels.filter((label) => !labels.includes(label));
+    check('dossier exports every required field', missingLabels.length === 0,
+      `lines=${dossier.lines.length} missing=${missingLabels.join('/') || 'none'}`);
     await shot(cdp, 'editor-dossier.png');
 
     /* ---- 7 · the home scaling sheet owns mode / size / algorithm ---- */
