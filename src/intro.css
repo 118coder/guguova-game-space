@@ -1899,6 +1899,176 @@ html.reduce-motion .intro-gs-bar i { animation: none; transform: scaleX(1)
 ; }
 
 /* ============================================================
+   INTRO PRESET · terminal（GRIMOIRE 3.0 登记终端）
+   ------------------------------------------------------------
+   冷象牙纸面 + 近黑墨 + 铜金细线。中央一圈细线扫描环转定，
+   四角端点，编号与真实档号逐位落定。没有纸封、没有火漆、没有印章。
+   ============================================================ */
+.intro[data-intro="terminal"] {
+  --intro-bg: #f2efe6;
+  --intro-bg-2: #e6e1d4;
+  --intro-mark: #a8874e;
+  --intro-mark-2: #1c1c1e;
+  --intro-accent: #a8874e;
+  --intro-text: #1c1c1e;
+  --intro-dim: rgba(28, 28, 30, .56);
+  --intro-line: rgba(28, 28, 30, .14);
+}
+.intro[data-intro="terminal"] .intro-emblem,
+.intro[data-intro="terminal"] .intro-meter,
+.intro[data-intro="terminal"] .intro-flare { display: none; }
+.intro[data-intro="terminal"] .intro-stage { transform: none; }
+.intro[data-intro="terminal"] .intro-grain { mix-blend-mode: multiply; opacity: .06; }
+
+.intro-tm {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 6vh 8vw;
+  pointer-events: none;
+}
+.intro-tm-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(52vh, 420px);
+  height: min(52vh, 420px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(168, 135, 78, .35);
+  animation: introTmRing 1000ms cubic-bezier(.2, .9, .2, 1) both;
+}
+.intro-tm-ring::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(28, 28, 30, .14);
+  animation: introTmSpin 6s linear infinite;
+}
+.intro-tm-ring::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  border-top-color: var(--intro-mark);
+  animation: introTmSpin 1.6s linear infinite;
+}
+@keyframes introTmRing {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.86); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes introTmSpin { to { transform: rotate(360deg); } }
+
+.intro-tm-scan {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(52vh, 420px);
+  height: 1px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, transparent, rgba(168, 135, 78, .8), transparent);
+  animation: introTmScan 1400ms ease-out 300ms both;
+}
+@keyframes introTmScan {
+  0% { opacity: 0; transform: translate(-50%, -50%) scaleX(.2); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -200%) scaleX(1.1); }
+}
+
+.intro-tm-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(168, 135, 78, .7);
+  opacity: 0;
+  animation: introTmCorner .5s ease-out both;
+}
+.intro-tm-corner.tl { top: 10%; left: 8%; border-right: 0; border-bottom: 0; animation-delay: .1s; }
+.intro-tm-corner.tr { top: 10%; right: 8%; border-left: 0; border-bottom: 0; animation-delay: .18s; }
+.intro-tm-corner.bl { bottom: 10%; left: 8%; border-right: 0; border-top: 0; animation-delay: .26s; }
+.intro-tm-corner.br { bottom: 10%; right: 8%; border-left: 0; border-top: 0; animation-delay: .34s; }
+@keyframes introTmCorner {
+  from { opacity: 0; transform: scale(.6); }
+  to { opacity: .9; transform: none; }
+}
+
+.intro-tm-compose {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.intro-tm-kicker {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .3em;
+  color: #a8874e;
+  opacity: 0;
+  animation: introTmRise .5s ease-out .5s both;
+}
+.intro-tm-no {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: clamp(44px, 7vw, 86px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .04em;
+  color: #1c1c1e;
+  opacity: 0;
+  animation: introTmRise .6s cubic-bezier(.16, 1, .3, 1) .62s both;
+}
+.intro-tm-no b { font-weight: 700; color: #a8874e; }
+.intro-tm-title {
+  font-family: "思源黑体 CN Regular", "Noto Sans SC Regular", "Microsoft YaHei UI", sans-serif;
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 400;
+  letter-spacing: .34em;
+  color: #1c1c1e;
+  opacity: 0;
+  animation: introTmRise .5s ease-out .86s both;
+}
+.intro-tm-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(28, 28, 30, .18);
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: #55534d;
+  opacity: 0;
+  animation: introTmRise .5s ease-out 1.02s both;
+}
+.intro-tm-field i { font-style: normal; color: #a8874e; opacity: .7; }
+.intro-tm.is-locked .intro-tm-field { color: #1c1c1e; border-top-color: #a8874e; }
+@keyframes introTmRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+html.reduce-motion .intro-tm-ring { animation: none !important; opacity: 1 !important; }
+html.reduce-motion .intro-tm-ring::before,
+html.reduce-motion .intro-tm-ring::after { animation: none !important; }
+html.reduce-motion .intro-tm-scan,
+html.reduce-motion .intro-tm-corner,
+html.reduce-motion .intro-tm-kicker,
+html.reduce-motion .intro-tm-no,
+html.reduce-motion .intro-tm-title,
+html.reduce-motion .intro-tm-field {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* ============================================================
    INTRO PRESET · sun（SUMMER 开窗）
    ------------------------------------------------------------
    与 RISO 的 ink 完全分开：没有星盘、没有表盘、没有百分比。
@@ -5061,3 +5231,220 @@ html.reduce-motion .intro-nf-foot {
 }
 html.reduce-motion .intro-nf-plane { display: none; }
 
+/* ============================================================
+   INTRO PRESET · unseal（GRIMOIRE 5.2 启封）
+   ------------------------------------------------------------
+   开场只做一件事：把首页那张横卡片的“封面页”放到桌面上。
+   纸与首页 .hero-inner 是同一张——偏灰旧纸、四边撕边、左缘花纹带、
+   一枚极淡的钟表刻线；素材值照抄 theme.css「5.2 · 首页：横卡片」里的 --t-paper-* 与
+   --t-torn-clip。开场可能早于主题样式就位，所以这里不引用主题令牌。
+   版式只有三行墨字：抬头 → 档名 → 一句话，中间一截短金线。
+   5.0 的档案夹 / 照片 / 印章 / 打字机、5.1 的森林绿书皮都已移除。
+   ============================================================ */
+
+.intro.intro-unseal {
+  /* 桌面色和 theme.css 5.2 的 --t-desk（#171712）是同一个值：开场淡出时底下就是首页，
+     两边差一点就会在收场时看到桌面「跳」一下颜色。 */
+  --intro-bg: #171712;
+  --intro-bg-2: #23221a;
+  --intro-mark: #b3924c;
+  --intro-mark-2: #cdc2ae;
+  --intro-accent: #b3924c;
+  --intro-text: #2b261a;
+  --intro-dim: #bfb69f;
+  --intro-line: rgba(205, 194, 174, .28);
+
+  --ar-ink: #2b261a;
+  --ar-ink-2: #3e382a;
+  --ar-gold: #b3924c;
+  --ar-grain: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='140'%20height='140'%3E%20%3Cfilter%20id='n'%20x='0'%20y='0'%20width='100%'%20height='100%'%3E%20%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.9'%20numOctaves='2'%20stitchTiles='stitch'%20seed='7'/%3E%20%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%20%3C/filter%3E%20%3Crect%20width='140'%20height='140'%20filter='url(%23n)'%20opacity='.3'/%3E%20%3C/svg%3E");
+  --ar-mottle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='480'%3E%20%3Cfilter%20id='m'%20x='0'%20y='0'%20width='100%'%20height='100%'%3E%20%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.011'%20numOctaves='3'%20stitchTiles='stitch'%20seed='11'/%3E%20%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%20%3C/filter%3E%20%3Crect%20width='480'%20height='480'%20filter='url(%23m)'%20opacity='.18'/%3E%20%3C/svg%3E");
+  --ar-band: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='20'%20height='32'%20viewBox='0%200%2020%2032'%3E%20%3Cg%20fill='none'%20stroke='%235a4e38'%20stroke-width='.7'%20stroke-linecap='round'%3E%20%3Cpath%20d='M.6%200v32M19.4%200v32'%20stroke-opacity='.45'/%3E%20%3Cpath%20d='M10%200C4%202.7%204%205.3%2010%208C16%2010.7%2016%2013.3%2010%2016C4%2018.7%204%2021.3%2010%2024C16%2026.7%2016%2029.3%2010%2032'%20stroke-opacity='.8'/%3E%20%3Cpath%20d='M10%200C16%202.7%2016%205.3%2010%208C4%2010.7%204%2013.3%2010%2016C16%2018.7%2016%2021.3%2010%2024C4%2026.7%204%2029.3%2010%2032'%20stroke-opacity='.8'/%3E%20%3C/g%3E%20%3Cg%20fill='%235a4e38'%20fill-opacity='.55'%3E%20%3Ccircle%20cx='10'%20cy='2'%20r='.9'/%3E%3Ccircle%20cx='10'%20cy='10'%20r='.9'/%3E%20%3Ccircle%20cx='10'%20cy='18'%20r='.9'/%3E%3Ccircle%20cx='10'%20cy='26'%20r='.9'/%3E%20%3C/g%3E%20%3C/svg%3E");
+  --ar-etch: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20400%20400'%3E%20%3Cg%20fill='none'%20stroke='%235a4e38'%20stroke-width='1'%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='190'%20stroke-opacity='.13'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='178'%20stroke-opacity='.09'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='150'%20stroke-opacity='.15'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='128'%20stroke-opacity='.1'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='96'%20stroke-opacity='.11'%20stroke-dasharray='1%208'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='58'%20stroke-opacity='.1'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='22'%20stroke-opacity='.15'/%3E%20%3Cpath%20d='M200%2010v28M200%20362v28M10%20200h28M362%20200h28'%20stroke-opacity='.2'/%3E%20%3Cpath%20d='M295%2047l-14%2024M119%20329l-14%2024M353%20295l-24-14M71%20119l-24-14M353%20105l-24%2014M71%20281l-24%2014M295%20353l-14-24M119%2071l-14%2024'%20stroke-opacity='.15'/%3E%20%3Cpath%20d='M200%20200V96M200%20200l62%2044'%20stroke-opacity='.22'/%3E%20%3C/g%3E%20%3C/svg%3E");
+  --ar-torn: polygon(
+    0% 1.11%, 2.2% 0.97%, 4.4% 0.14%, 6.26% 0%, 7.66% 0%,
+    9.35% 0.98%, 11.29% 0.72%, 13.6% 0.88%, 15.43% 0.49%, 17.05% 0.39%,
+    18.19% 0%, 20.23% 0%, 22.16% 0.92%, 23.4% 0.34%, 25.57% 0.73%,
+    27.84% 0.73%, 30.09% 0.32%, 31.38% 0.42%, 33.71% 0.22%, 34.96% 0.73%,
+    36.95% 0.75%, 38.2% 0%, 39.54% 1.04%, 41.08% 0.51%, 43.09% 0%,
+    45.46% 0.62%, 47.36% 0.62%, 48.69% 0.39%, 49.89% 0.65%, 51.72% 0.18%,
+    53.08% 0.83%, 54.1% 0.13%, 55.42% 0.82%, 56.42% 0.6%, 57.86% 0%,
+    59.97% 1.08%, 62.31% 0.95%, 64.57% 1.1%, 65.79% 0.38%, 68.19% 0.56%,
+    69.7% 0.39%, 71.24% 0.68%, 72.7% 0.62%, 73.72% 0%, 75.03% 0.23%,
+    76.71% 0.98%, 78.13% 0.87%, 79.64% 0.75%, 81.14% 1.1%, 83.04% 0.66%,
+    84.16% 0.7%, 86.41% 0%, 88.1% 0.27%, 90.44% 0.66%, 92.43% 0.17%,
+    94.58% 0.79%, 95.77% 0.75%, 96.86% 0%, 98.73% 1.01%, 100% 0.78%,
+    99.03% 0%, 99.77% 1.66%, 100% 3.49%, 99.38% 5.2%, 99.63% 6.77%,
+    100% 9.37%, 99.43% 11.04%, 100% 13.82%, 99.74% 15.69%, 100% 18.48%,
+    99.12% 19.86%, 100% 21.66%, 99.17% 23.27%, 99.26% 25.47%, 100% 28.29%,
+    99.03% 29.6%, 99.44% 31.61%, 99.83% 33.22%, 99.28% 35.95%, 99.4% 37.56%,
+    99.24% 40.1%, 100% 43.02%, 99.69% 44.75%, 99% 46.12%, 99.84% 47.83%,
+    99.22% 49.71%, 99.32% 51.84%, 99.75% 53.63%, 99.48% 55.32%, 99% 58.09%,
+    99.6% 60.99%, 99.2% 63.74%, 99.79% 65.63%, 99.39% 67.9%, 100% 69.92%,
+    99.22% 72.87%, 100% 74.69%, 98.94% 76.93%, 99.62% 78.99%, 100% 81.8%,
+    99% 83.83%, 99.55% 85.48%, 99.8% 87.27%, 99.53% 88.77%, 99.57% 90.85%,
+    99.27% 93.47%, 99.45% 95.79%, 99.03% 97.44%, 99.06% 100%, 100% 98.93%,
+    97.66% 100%, 95.27% 100%, 94.19% 99%, 92.2% 99%, 90.93% 100%,
+    89.66% 99.62%, 88.24% 99.48%, 86.27% 100%, 84.33% 99.44%, 82.28% 99.47%,
+    80.02% 99.19%, 77.91% 99.25%, 75.76% 99.18%, 74.19% 99.35%, 72.07% 98.94%,
+    70.69% 100%, 68.86% 99.47%, 66.57% 99.67%, 64.39% 99.42%, 62.88% 99.79%,
+    60.92% 99.42%, 59.07% 99.75%, 57.43% 99.6%, 55.34% 99.68%, 54.11% 98.91%,
+    51.81% 99.18%, 50.06% 99.32%, 47.8% 99.78%, 45.85% 99.49%, 44.78% 99.29%,
+    43.35% 100%, 41.45% 100%, 39.45% 98.98%, 38.12% 100%, 35.92% 99.42%,
+    33.81% 99.31%, 31.86% 100%, 29.81% 99.2%, 27.52% 99.41%, 25.23% 99.76%,
+    23.7% 98.94%, 21.53% 99.32%, 19.83% 99.21%, 17.63% 98.94%, 16.18% 99.19%,
+    15.08% 99.6%, 13.5% 100%, 12.04% 100%, 9.68% 99.78%, 8.56% 99.34%,
+    6.66% 99.67%, 5.64% 99.32%, 4.39% 98.92%, 2.63% 99.81%, 0.99% 99.12%,
+    0% 99.76%, 1.07% 100%, 0.69% 98.39%, 0.67% 96.1%, 0% 94.25%,
+    0.63% 92.43%, 0.49% 90.24%, 0.72% 87.88%, 0.71% 84.88%, 0% 82.36%,
+    0.27% 79.53%, 0% 77.68%, 0.9% 75.28%, 0.74% 72.8%, 0% 71.28%,
+    0% 69.37%, 0.85% 67.21%, 0.82% 64.23%, 0% 61.92%, 0% 59.56%,
+    0% 57.62%, 0.28% 56.28%, 0.18% 54.45%, 0% 52.48%, 1.22% 50.77%,
+    0.72% 48.56%, 0% 46.45%, 0.76% 44.22%, 0.52% 41.58%, 0.95% 38.62%,
+    1.13% 36.02%, 0% 33.79%, 1.07% 31.55%, 0% 28.9%, 0% 27.13%,
+    0.82% 24.96%, 0% 22.26%, 1.24% 20.28%, 0% 18.23%, 0.73% 15.51%,
+    1.2% 12.86%, 0.76% 10.32%, 1.2% 7.77%, 0% 4.88%, 0.82% 2.36%,
+    1.17% 0%
+  );
+
+  background: radial-gradient(70% 60% at 50% 48%, #23221a 0%, #16150f 58%, #0a0a07 100%);
+}
+
+/* 通用开场件（星核、字标、进度条）与四角框全部让位 */
+.intro.intro-unseal :is(.intro-stage, .intro-emblem, .intro-word, .intro-sub, .intro-meter, .intro-cap),
+.intro.intro-unseal .intro-corners { display: none !important; }
+.intro.intro-unseal::after { display: none !important; }
+
+.intro-ar {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4vh 0;
+  pointer-events: none;
+}
+
+/* 外层只负责投影：投影要落在撕边外面，filter 与 clip-path 不能同层
+   （同层时投影会被撕边裁掉，WebView2 159 实测，同首页 .hero / .hero-inner） */
+.intro-ar-card {
+  filter: drop-shadow(0 26px 38px rgba(0, 0, 0, .55));
+  animation: arLay 620ms cubic-bezier(.2, .82, .22, 1) both;
+}
+
+.intro-ar-sheet {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: min(680px, 84vw);
+  padding: clamp(34px, 5.6vh, 54px) clamp(40px, 5vw, 64px) clamp(32px, 5.2vh, 50px) clamp(64px, 6vw, 84px);
+  background-color: #cdc2ae;
+  background-image:
+    radial-gradient(108% 104% at 50% 44%, transparent 58%, rgba(80, 62, 34, .10) 100%),
+    var(--ar-grain),
+    var(--ar-mottle),
+    linear-gradient(168deg, #d9d0c0 0%, #cdc2ae 54%, #c1b6a2 100%);
+  background-repeat: no-repeat, repeat, repeat, no-repeat;
+  background-size: 100% 100%, 140px 140px, 480px 480px, 100% 100%;
+  background-position: center, 0 0, 0 0, center;
+  color: var(--ar-ink);
+  clip-path: var(--ar-torn);
+}
+.intro-ar-sheet::before,
+.intro-ar-sheet::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+/* 左缘花纹带 */
+.intro-ar-sheet::before {
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  width: 20px;
+  background: var(--ar-band) 0 0 / 20px 32px repeat-y;
+}
+/* 极淡的钟表刻线，靠右探出纸边 */
+.intro-ar-sheet::after {
+  top: 50%;
+  right: -46px;
+  width: 340px;
+  height: 340px;
+  margin-top: -170px;
+  background: var(--ar-etch) center / contain no-repeat;
+}
+
+.intro-ar-kicker {
+  font-family: "思源黑体 CN Medium", "Source Han Sans CN Medium", "Noto Sans SC Medium", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .28em;
+  color: var(--ar-ink);
+  animation: arInk 420ms ease 260ms both;
+}
+.intro-ar-title {
+  font-family: "思源宋体 Medium", "Source Han Serif SC Medium", "Noto Serif SC Medium", "思源宋体", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  font-size: clamp(40px, 5.2vw, 60px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: .18em;
+  color: var(--ar-ink);
+  animation: arInk 560ms cubic-bezier(.16, 1, .3, 1) 380ms both;
+}
+.intro-ar-rule {
+  display: block;
+  width: 46px;
+  height: 1px;
+  margin: 4px 0 2px;
+  background: var(--ar-gold);
+  transform-origin: left center;
+  animation: arRule 520ms cubic-bezier(.16, 1, .3, 1) 620ms both;
+}
+.intro-ar-sub {
+  font-family: "思源黑体 CN Medium", "Source Han Sans CN Medium", "Noto Sans SC Medium", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  letter-spacing: .14em;
+  color: var(--ar-ink-2);
+  animation: arInk 460ms ease 720ms both;
+}
+
+/* 收场：整层淡出（基础款是圆圈擦除），不叠别的动作 */
+.intro.intro-unseal.is-done {
+  clip-path: none;
+  transition: opacity 360ms ease, visibility 0s linear 360ms;
+}
+
+@keyframes arLay {
+  from { opacity: 0; transform: translateY(18px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes arInk {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes arRule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* 跳过提示：纸外的一行浅字（落在暗桌面上）。基础款会呼吸式淡到 .35，
+   这里只淡入一次，停在 .8——#bfb69f 在 #171712 上按 .8 算约 6.1:1。 */
+.intro.intro-unseal .intro-hint {
+  font-family: "思源黑体 CN Medium", "Source Han Sans CN Medium", "Noto Sans SC Medium", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px; /* 中文，规范 §4：不小于 13px */
+  letter-spacing: .12em;
+  color: var(--intro-dim);
+  animation: introFadeIn .6s ease 1s both;
+}
+
+html.reduce-motion .intro-ar-card,
+html.reduce-motion .intro-ar-kicker,
+html.reduce-motion .intro-ar-title,
+html.reduce-motion .intro-ar-rule,
+html.reduce-motion .intro-ar-sub {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}

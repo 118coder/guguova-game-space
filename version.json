@@ -1,11 +1,11 @@
 {
-  "version": "1.22.0",
+  "version": "1.22.1",
   "channel": "stable",
-  "legacyVersion": "1.22.0",
+  "legacyVersion": "1.22.1",
   "webView2": {
     "modern": "evergreen",
     "legacy": "109.0.1518.78"
   },
   "notes": "Single version source for the modern and legacy hosts. Run node tools/bump-version.js <version> to update csproj + index.html.",
-  "updatedUtc": "2026-12-02T15:01:37.042Z"
+  "updatedUtc": "2026-12-05T11:02:39.957Z"
 }

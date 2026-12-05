@@ -270,11 +270,10 @@ html[data-theme="dusk"].calm .view-home .hero-inner > .kicker {
   --im-kicker-dim: var(--im-plate-ink-dim);
 }
 
-/* DUSK's detail sheet sits on the night sky while its --muted is a parchment
-   brown, so the launcher-hint under the scale switch read 2.96:1. This one
-   label takes the parchment tone instead. */
+/* 3.0 把详情页从夜空底改成了纸底，原来那条「浅字配深底」的补丁正好反过来
+   变成浅字压浅底。这里改回墨色。 */
 html[data-theme="dusk"] .detail-launch-options .pref-hint {
-  color: #eddec2 !important;
+  color: var(--dk-ink-2) !important;
 }
 
 /* ============================================================
@@ -365,8 +364,10 @@ html[data-theme="dusk"] {
   --im-plate-text-shadow: none;
 }
 
+/* 3.0.2：上游 2.0.18 这里用 5px 米白 + 6px 金线在纸内侧压一圈「纸边」，
+   在小窗口下会被看成信封外面另有一道边框。按要求去掉这两圈，只留投影。 */
 html[data-theme="dusk"] .view-home .hero-inner::before {
-  box-shadow: 0 30px 70px -40px rgba(48, 37, 26, .62), inset 0 0 0 5px #fdf6e8, inset 0 0 0 6px rgba(181, 138, 75, .55);
+  box-shadow: 0 30px 70px -40px rgba(48, 37, 26, .62);
 }
 
 /* ============================================================

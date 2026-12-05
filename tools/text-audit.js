@@ -5,6 +5,13 @@
 //   node tools/text-audit.js --views=detail,settings,library,home
 //   node tools/text-audit.js --themes=nova,summer --min=3.5
 //   node tools/text-audit.js --shots --out=../_shots/text-audit
+//   node tools/text-audit.js --views=launching,launching-ready --layers
+//
+// By default the launch screen, intro overlay and toast are skipped: they are
+// transient layers that most captures do not show, and auditing them in every
+// run made the normal sweep noisy. --layers includes them (except the intro's
+// fading state — measure that one with a motion-on script, because reduced
+// motion closes it in 320ms).
 //
 // Why this exists: the immersive audit only covers the home page, so a label
 // that turns invisible inside a sheet (the "隐藏此游戏" hint) went unnoticed
@@ -38,6 +45,7 @@ const SHOTS = !!flags.shots || !!OUT;
 const JSON_OUT = flags.json ? path.resolve(String(flags.json)) : null;
 const LIMIT = Number(flags.limit || 0);       // cap targets per view (debug)
 const QUIET = !!flags.quiet;
+const LAYERS = !!flags.layers;                // include intro / toast / launch overlays
 
 const VIEWS = flags.views && flags.views !== 'all'
   ? String(flags.views).split(',').map((v) => v.trim()).filter(Boolean)
@@ -96,7 +104,8 @@ const PREPARE = {
  *  caller can toggle one element's ink by index without re-querying. */
 const COLLECT = String.raw`
 (() => {
-  const SKIP = 'svg,script,style,noscript,template,#introOverlay,#toastRoot,.toast,#launchOverlay';
+  const SKIP = 'svg,script,style,noscript,template'
+    + (window.__textAuditLayers ? '' : ',#introOverlay,#toastRoot,.toast,#launchOverlay');
   const CACHE = [];
 
   const pathOf = (el) => {
@@ -319,6 +328,7 @@ async function run() {
     });
     await cdp.ev(HELPERS, { hard: true });
     await cdp.ev(PAGE_PROBE, { hard: true });
+    await cdp.ev(`window.__textAuditLayers = ${LAYERS ? 'true' : 'false'}`, { hard: true });
     await cdp.ev(COLLECT, { hard: true });
     await cdp.ev(`(() => { try { NovaIntro && NovaIntro.skip && NovaIntro.skip(); } catch (e) {} return 'ok'; })()`);
     await wait(400);

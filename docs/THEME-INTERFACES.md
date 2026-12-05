@@ -93,7 +93,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 |---|---|---|
 | `--t-*` | broadcast / riot / riso / codex / grimoire / mnemo / zerohour | `--t-paper`、`--t-ink` |
 | `--cx-*` | codex | `--cx-gold`、`--cx-maroon` |
-| `--gs-*` | grimoire | `--gs-gold`、`--gs-maroon` |
+| `--gs-*` | grimoire | `--gs-gold`、`--gs-gold-hi` |
 | `--su-*` | summer | `--su-ink`、`--su-lime` |
 | `--dk-*` | dusk | `--dk-paper`、`--dk-ink`、`--dk-gold` |
 | `--st-*` | steam | `--st-void`、`--st-blue`、`--st-green` |
@@ -120,7 +120,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 |---|---|
 | `.stage` / `.hero` / `.hero-inner` | 主视觉舞台/板 |
 | `.hero-inner::before` | 板底/边框/装饰（必须不压文字） |
-| `.hero-inner::after` | 插画窗/肖像卡/蜡封；可用 `--nova-hero` |
+| `.hero-inner::after` | 插画窗 / 肖像卡 / 角饰（花纹带、刻线等）；可用 `--nova-hero` |
 | `.kicker` / `#kickerLabel` / `.kicker-dim` | 眉标 |
 | `.hero-logo` / `.is-long-title` | 游戏名；长名 >14 字切两行规则 |
 | `.tagline` | 一句话说明 |
@@ -165,7 +165,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 | summer | 黑块白字 | 黄块黑字 | 零圆角、无柔光 |
 | riso | 酸黄底黑字 + 蓝硬影 | 白底墨框 | 硬偏移 |
 | riot | 黑块白字 + 红硬影 | 白底黑框 | 硬偏移 |
-| grimoire | 酒红底米白字 + 金内线 | 羊皮纸金线 | 硬偏移 |
+| grimoire | 深炭缎带 `#3a3428` + 纸色字 | 透明底 + 1px 细墨线 | 右端 9px 缺口、方角、无阴影 |
 | mnemo | 梅红/靛紫 | 档案标签 | 切角/小圆角 |
 | dusk | 陶土红压印 | 纸白墨线 | 2px 圆角 + 金边内线 |
 | steam | 绿色渐变 | 白/蓝细描边 | 3px 圆角 + 内高光；牌外用蓝边 |
@@ -198,7 +198,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 | summer | `draft` | 制图：线稿自绘 + 黑/黄字块 |
 | riso | `riso` | 三色套印：蓝/黄/品红版落位 + 错位字 |
 | riot | `vinyl` | 黑胶升速 + 红圈落定 |
-| grimoire | `seal` | 归档：火漆盖章 + 真实档号 |
+| grimoire | `unseal` | 档案启封：纸落下 + 三行墨字依次显影（抬头 / 档名 / 一句话）+ 一截短金线 |
 | mnemo | `mnemo` | 解密：档案字段 scramble + CLASSIFIED |
 | dusk | `dusk` | 暮色开工：天幕压下 + 太阳升起 + 远山 + 炼金环描线 + 羊皮纸展开 + 火漆印 |
 | steam | `steam` | 大屏启动：字标升起 + 蓝色进度 + 封面滑入 + 焦点环落定 |
@@ -221,7 +221,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 | summer | `suShutter` | 相机快门 |
 | riso | `rsRoll` | 油墨滚过 |
 | riot | `rtDrop` | 唱片落盘 |
-| grimoire | `grStamp` | 火漆盖章 |
+| grimoire | `grLay` | 落纸：主视觉从 104% 落到原位并显影 |
 | mnemo | `mnUnfold` | 卷宗展开 |
 | dusk | `dlDusk` | 炼金环从画面中心张开 |
 | steam | `stMax` | 窗口撑满全屏 |
@@ -260,7 +260,7 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 | `summer` | 白纸印版扫入 + 黑/黄块压版 | 470ms |
 | `riso` | 蓝/纸双印版反向错位 | 380ms |
 | `riot` | 朱红舞台幕布 + 撕胶带缝 | 380ms |
-| `grimoire` | 羊皮纸页上升 + 蜡封落下 | 650ms |
+| `grimoire` | 同一张旧纸从上方落下盖住窗口 → 停住换样式 → 再提回 | 620ms |
 | `mnemo` | 纵向记忆条带 + 紫色重影 | 360ms |
 | `dusk` | 信封拆开：信纸升起 + 三角封盖折回 + 红绳收紧 | 460ms |
 | `steam` | 游戏 tile 从中心放大到全屏 + 焦点环 + 蓝线 | 440ms |
@@ -326,13 +326,18 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 | summer | 1.8.9 | photo / plate / rule / plates-off / scrim=none | draft | suShutter |
 | riso | 1.4.7 | riso / plate / rule / plates-off | riso | rsRoll |
 | riot | 1.5.9 | paper / ink / plate / rule / plates-off | vinyl | rtDrop |
-| grimoire | 1.5.9 | parchment / plate / rule / plates-off | seal | grStamp |
+| grimoire | 1.5.19 | —（features 全部 none） | unseal | grLay |
 | mnemo | 1.1.9 | map / emboss / folder | mnemo | mnUnfold |
-| dusk | 2.0.10 | —（自带版式，不用 theme-kit） | dusk | dlDusk |
+| dusk | 2.0.19 | —（自带版式，不用 theme-kit） | dusk | dlDusk |
 | steam | 2.0.10 | —（自带版式，不用 theme-kit） | steam | stMax |
 | nightflight | 1.0.11 | —（自带版式，不用 theme-kit） | nightflight | nfLaunch |
 
-静态资源版本：`src/index.html` 的 `?v=1.14.0`。应用版本：**1.14.0**。主题版本：dusk / steam **2.0.10**，nightflight **1.0.11**，zerohour **1.0.15**，summer **1.8.12**。
+> 2026-12-05：grimoire 升到 1.5.19「旧纸横卡片」——features 全部 none，开场改 `unseal`（档案启封），进游戏关键帧改 `grLay`（落纸）；封面按 §13 概念板重做。
+> 2026-12-05：dusk 升到 2.0.19——首页委托卡还原到 2.0.18 原版，并去掉纸面内侧那圈 5px 米白描边。
+> **版本号口径**：`theme.json` 的 version 按发版节奏递增（相对仓库基线 +0.0.1）。`themes/<id>/DESIGN.md` 里出现的
+> 5.2.x / 3.0.x 是**设计轮次编号**，不是 theme.json 的 version，两者不要对照。
+
+静态资源版本：`src/index.html` 的 `?v=1.22.1`。应用版本：**1.22.1**。主题版本：dusk / steam **2.0.19**，nightflight **1.0.11**，zerohour **1.0.15**，summer **1.8.12**。
 
 ---
 
@@ -562,7 +567,7 @@ NOVA_CDP_PORT=9333 node tools/audit-hover.js             # 悬停对比度
 DOM 锚点是 `.share-card`，画布与通用排版在 `src/share-cards.css`
 （**共享表，不认主题 id**）。**构图与材质都在主题里**：每套主题在自己的
 `interfaces.css` 末尾写一个 `CARD CHARACTER` 块，用自己的方式摆放封面、资料页、
-时长与装饰（endfield 是规格纸、nightflight 是登机牌、grimoire 是角色卡……）。
+时长与装饰（endfield 是规格纸、nightflight 是登机牌、grimoire 是旧纸档案页……）。
 只写 `--sc-*` 而不写构图，会得到「同一张卡换配色」——Owner 已明确不接受。
 
 主题可用的共享钩子：

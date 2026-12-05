@@ -3,14 +3,14 @@
   "id": "grimoire",
   "name": "冒险者档案 · GRIMOIRE",
   "author": "NOVA",
-  "version": "1.5.18",
-  "description": "冒险者档案：深褐厚框、羊皮纸、金色双线与蜡封插画。",
+  "version": "1.5.19",
+  "description": "旧纸档案：暗色桌面上的一张撕边横卡片，墨字、花纹带、钟表刻线与「已登记」贴纸。自带「档案启封」开场。",
   "css": "theme.css",
   "preview": "assets/preview.jpg",
   "base": "system",
-  "dark": false,
-  "intro": "seal",
-  "curtainMs": 650,
+  "dark": true,
+  "intro": "unseal",
+  "curtainMs": 620,
   "sounds": {
     "bong": "sounds/bong.ogg",
     "click": "sounds/click.ogg",
@@ -30,17 +30,18 @@
     "deep": "sounds/deep.ogg"
   },
   "tokens": {
-    "--accent": "#7a1f2b",
-    "--accent-2": "#b08a3e",
-    "--glow": "rgba(122,31,43,.2)"
+    "--accent": "#7a2230",
+    "--accent-2": "#b3924c",
+    "--glow": "rgba(179,146,76,.16)"
   },
   "features": {
-    "texture": "parchment",
+    "texture": "none",
     "type": "none",
     "panel": "none",
-    "hero": "plate",
-    "header": "rule",
-    "cards": "rule",
-    "plates": "off"
+    "hero": "none",
+    "header": "none",
+    "controls": "none",
+    "cards": "none",
+    "plates": "none"
   }
 }
