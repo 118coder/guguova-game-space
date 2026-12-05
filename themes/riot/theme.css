@@ -281,7 +281,7 @@ html.calm .scene-stack { transform: none !important; }
 .kicker-dim { opacity: .92; font-weight: 600; }
 #kickerLabel::before { content: "// "; }
 
-html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .choice-logo, .editor-logo) {
+html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .editor-logo) {
   --logo-font: var(--font-display);
   --logo-weight: 400;
   --logo-style: normal;
@@ -1598,7 +1598,7 @@ html[data-theme="riot"] .view-appearance::before {
 }
 
 /* Wide, heavy Latin title like ガールズバンドクライ */
-html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .choice-logo, .editor-logo) {
+html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .editor-logo) {
   --logo-font: var(--font-hero);
   --logo-weight: 900;
   --logo-track: -.015em;
@@ -2009,7 +2009,7 @@ html[data-theme="riot"] .hero-inner .hero-logo { padding: 0 !important; }
 html[data-theme="riot"] .hero-inner .kicker { padding: 0 !important; border: 0; }
 html[data-theme="riot"] .hero-inner .meta-row { padding: 0 !important; }
 
-html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .choice-logo, .editor-logo) {
+html[data-theme="riot"] :is(.hero-logo, .detail-logo, .appearance-logo, .editor-logo) {
   --logo-font: var(--font-display);
   --logo-weight: 400;
   --logo-style: normal;
@@ -2361,3 +2361,15 @@ html[data-theme="riot"].calm .view-home .hero-inner > .hero-logo { order: 2; }
 html[data-theme="riot"].calm .view-home .hero-inner > .tagline { order: 3; }
 html[data-theme="riot"].calm .view-home .hero-inner > .meta-row { order: 4; }
 html[data-theme="riot"].calm .view-home .hero-inner > .cta-row { order: 5; }
+
+/* 外观语言的两张样张卡：主题只接管颜色。
+   字标的字体 / 字重 / 字距必须回到用户选的那一套（跟随封面 vs GUGUOVA 默认），
+   否则两张卡会渲染成同一个字体，预览就失去意义；
+   主题批量覆盖里只保留首屏、详情、外观大样张、编辑器与启动幕的字标。 */
+html[data-theme="riot"] .style-choice .choice-logo {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
