@@ -346,6 +346,20 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 > **版本号口径**：`theme.json` 的 version 按发版节奏递增（相对仓库基线 +0.0.1）。`themes/<id>/DESIGN.md` 里出现的
 > 5.2.x / 3.0.x 是**设计轮次编号**，不是 theme.json 的 version，两者不要对照。
 
+> **外观语言的两张样张卡（1.22.2 起，未发版）**：主题**不要**直接给
+> `.style-choice .choice-logo` 写死 `color`，而是声明这三个变量，让宿主解色：
+> `--choice-mix`（封面主色占多少，0–100%）、`--choice-base`（本主题的墨/纸）、
+> `--choice-bg`（卡片底色，只作兜底；宿主优先读真实底板）。宿主按封面算出可读墨色
+> 写进 `--choice-ink`，主题只把它用在**字标文字**上（可再做渐变 / 硬偏移 / 辉光）。
+> **不要拿这套变量去染整张卡**：卡面、边框、圆点、按钮和说明文字仍归主题管。
+> `--logo-accent` 由宿主按游戏封面注入，不要覆盖。字体（`--logo-font` /
+> `--logo-weight` / `--logo-track`）留给 `.type-*` 配方；首页主标题由宿主把配方字体
+> 写成重要级行内样式，保证「跟随封面」和「GUGUOVA 默认」的字面确实不同。
+>
+> 首页 rail 卡片同样只换文字：宿主在每张 `.tile` 上写 `--cover-ink` /
+> `--cover-ink-soft`（按该卡封面 + 主题底板解对比度），主题卡面与封面图保持原样。
+> 这两组变量只在 `html[data-style-mode="adaptive"]` 下生效；切回 GUGUOVA 默认即复位。
+
 静态资源版本：`src/index.html` 的 `?v=1.22.2`。应用版本：**1.22.2**。主题版本：dusk / steam **2.0.19**，nightflight **1.0.11**，zerohour **1.0.24**，summer **1.8.21**。
 
 ---

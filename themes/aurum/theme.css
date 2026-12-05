@@ -1756,3 +1756,28 @@ html[data-theme="aurum"].calm .view-home .hero-inner > .kicker { order: 2; }
 html[data-theme="aurum"].calm .view-home .hero-inner > .tagline { order: 3; }
 html[data-theme="aurum"].calm .view-home .hero-inner > .meta-row { order: 4; }
 html[data-theme="aurum"].calm .view-home .hero-inner > .cta-row { order: 5; }
+
+/* 外观语言 · 跟随封面（aurum）：锻造金属：封面色当配料的「鎏金箔」，从亮铜压到青铜，不是平涂。
+   封面主色 --logo-accent 由宿主按游戏写入；本主题只声明
+   --choice-mix（封面色占多少）、--choice-base（本该用的墨/纸）、--choice-bg（卡片底色），
+   可读的最终墨色由宿主解出来写进 --choice-ink，所以再怪的封面色也不会糊。
+   默认卡始终是本主题的中性墨色。 */
+html[data-theme="aurum"] .style-choice[data-style="adaptive"] .choice-logo {
+  --choice-mix: 60%;
+  --choice-base: var(--aurum-text);
+  --choice-bg: var(--aurum-panel);
+  color: transparent !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--choice-ink, var(--choice-base)) 42%, #f2ddb0) 0%, color-mix(in srgb, var(--choice-ink, var(--choice-base)) 58%, #b08a4e) 100%) !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+html[data-theme="aurum"] .style-choice[data-style="system"] .choice-logo {
+  color: var(--aurum-text) !important;
+  -webkit-text-fill-color: var(--aurum-text) !important;
+  background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}

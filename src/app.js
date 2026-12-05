@@ -1144,6 +1144,176 @@
     $$('.stat-value').forEach((element) => logoObserver.observe(element));
   }
 
+  /* 外观语言 · 跟随封面：走宿主原生的取色思路 —— 封面色先按主题混进本该用的
+     墨/纸，再朝可读的一端推到 AA 对比度。结果只当「字色」用（--choice-ink /
+     --cover-ink），绝不碰卡面、边框、按钮，这些仍归主题管。 */
+  const COVER_MIN_CONTRAST = 4.6;
+
+  function cssColor(value) {
+    const text = String(value || '').trim();
+    if (!text) return null;
+    const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      const v = hex[1].length === 3 ? hex[1].split('').map((c) => c + c).join('') : hex[1];
+      return { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16), a: 1 };
+    }
+    const rgb = text.match(/^rgba?\(([^)]+)\)$/i);
+    if (rgb) {
+      const p = rgb[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return { r: p[0] || 0, g: p[1] || 0, b: p[2] || 0, a: p.length > 3 ? p[3] : 1 };
+    }
+    const srgb = text.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
+    if (srgb) return { r: Number(srgb[1]) * 255, g: Number(srgb[2]) * 255, b: Number(srgb[3]) * 255, a: 1 };
+    return null;
+  }
+
+  function blendChannels(from, to, amount) {
+    return {
+      r: from.r + (to.r - from.r) * amount,
+      g: from.g + (to.g - from.g) * amount,
+      b: from.b + (to.b - from.b) * amount,
+      a: 1
+    };
+  }
+
+  /* 主题常在卡片自己身上只铺渐变、把底色写在父面板；直接读 --choice-bg 会拿到
+     更早一层的旧纸色，解出来的字会明显偏暗。沿 DOM 往上找第一块不透明底色，
+     对比度按玩家真正看见的那块板子算。 */
+  function effectiveBackdrop(element) {
+    let node = element;
+    while (node && node !== document.documentElement) {
+      const color = cssColor(getComputedStyle(node).backgroundColor);
+      if (color && color.a > 0) {
+        if (color.a >= 1) return color;
+        const parent = effectiveBackdrop(node.parentElement) || { r: 255, g: 255, b: 255, a: 1 };
+        return blendChannels(parent, color, color.a);
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  /* 与 readableAccentText() 同一套办法：亮底朝墨压、暗底朝纸提，色相跟着封面走。
+     share 决定封面占多少，剩下的留给主题本来的墨，避免每个主题都被染成一个色。 */
+  function readableCoverInk(accent, backdrop, base, share = 1, target = COVER_MIN_CONTRAST) {
+    const lightBg = wcagLuminance(backdrop) <= .35 ? false : true;
+    const toward = lightBg ? { r: 5, g: 6, b: 9 } : { r: 255, g: 255, b: 255 };
+    const amount = Math.min(1, Math.max(0, share));
+    let ink = blendChannels(base || toward, accent, amount);
+    for (let step = 0; step < 28 && contrastRatio(ink, backdrop) < target; step += 1) {
+      ink = blendChannels(ink, toward, .08);
+    }
+    return toHex(ink);
+  }
+
+  /* 样张卡和真实封面标题必须拿到**同一个**封面派生色，否则会出现
+     「预览是砖红、首页是墨黑」这种预览和实际对不上的情况。
+     主题声明（--choice-mix/base/bg）始终从样张卡读；封面色从 source 自己读——
+     这样 renderHero 单独换游戏时，标题用的是刚注入到它身上的那一版封面色。 */
+  function coverInk(source) {
+    const probe = els.adaptiveChoiceLogo;
+    if (!probe || !source) return null;
+    const style = getComputedStyle(probe);
+    const rawMix = String(style.getPropertyValue('--choice-mix') || '').trim();
+    // 没声明 --choice-mix 的主题（内置 nova 等）不用这套宿主解色，颜色归主题管。
+    if (!rawMix) return null;
+    const declared = parseFloat(rawMix);
+    const base = cssColor(style.getPropertyValue('--choice-base')) || cssColor('#808080');
+    const card = probe.closest('.style-choice');
+    const backdrop = effectiveBackdrop(card) || cssColor(style.getPropertyValue('--choice-bg')) || base;
+    const game = currentGame();
+    // 封面色以 source 上已注入的 --logo-accent 为准，没注入时退回游戏主色。
+    const accent = cssColor(getComputedStyle(source).getPropertyValue('--logo-accent'))
+      || cssColor(game && game.accent) || base;
+    const share = Number.isFinite(declared) ? Math.min(1, Math.max(0, declared / 100)) : 0;
+    return readableCoverInk(accent, backdrop, base, share);
+  }
+
+  /* 真实封面标题上色：只写字色，不碰卡面 / 按钮 / 装饰。
+     主题常把字标写成渐变 + background-clip:text，所以要连
+     -webkit-text-fill-color 一起覆盖，否则字色写了也不显。
+     切回 GUGUOVA 默认、或主题没声明 --choice-mix 时，撤掉行内样式，
+     让主题自己的 color: var(--t-ink) 生效——这就是复位。 */
+  function applyLogoInk(element, mode) {
+    if (element !== els.gameLogo && element !== els.appearanceLogo) return;
+    if (mode === 'system') {
+      element.style.removeProperty('color');
+      element.style.removeProperty('-webkit-text-fill-color');
+      return;
+    }
+    const ink = coverInk(element);
+    if (!ink) {
+      element.style.removeProperty('color');
+      element.style.removeProperty('-webkit-text-fill-color');
+      return;
+    }
+    element.style.setProperty('color', ink, 'important');
+    element.style.setProperty('-webkit-text-fill-color', ink, 'important');
+  }
+
+  function solveChoiceInk() {
+    const element = els.adaptiveChoiceLogo;
+    if (!element) return;
+    const card = element.closest('.style-choice');
+    const ink = coverInk(element);
+    if (!ink) {
+      if (card) card.style.removeProperty('--choice-ink');
+    } else if (card) {
+      card.style.setProperty('--choice-ink', ink, 'important');
+    }
+    // 样张卡和真实标题用同一份色，保证「预览 = 实际」。
+    applyLogoInk(els.gameLogo, state.settings.styleMode);
+    applyLogoInk(els.appearanceLogo, state.settings.styleMode);
+  }
+
+  /* 首页卡片：每张 tile 按自己的封面单独解字色。主题把标签放在纸面还是深色底上
+     由它自己的 ink 决定；无线条背景时按 ink 明暗反推底板，跟主题的深浅保持一致。 */
+  function applyCoverInk(tile, game) {
+    if (!tile || !game) return;
+    const label = $('.tile-label', tile) || tile;
+    const cs = getComputedStyle(label);
+    const bg = effectiveBackdrop(label);
+    const inkColor = cssColor(cs.color) || { r: 255, g: 255, b: 255, a: 1 };
+    const lightBg = bg && bg.a > 0
+      ? wcagLuminance(bg) > .35
+      : wcagLuminance(inkColor) < .35;
+    const backdrop = bg && bg.a > 0 ? bg : (lightBg ? { r: 242, g: 237, b: 226, a: 1 } : { r: 14, g: 14, b: 18, a: 1 });
+    const accent = cssColor(game.accent) || cssColor(game.colors && game.colors[0]) || inkColor;
+    const base = lightBg ? { r: 17, g: 17, b: 17, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+    const ink = cssColor(readableCoverInk(accent, backdrop, base, .88));
+    tile.style.setProperty('--cover-ink', toHex(ink), 'important');
+    tile.style.setProperty('--cover-ink-soft', toHex(blendChannels(ink, backdrop, .12)), 'important');
+  }
+
+  /* 真实封面标题的字也要跟着外观语言换。主题常用 !important 把 .hero-logo
+     锁成自己的字体，单靠 type-* 类会输掉；这里按配方把字体族/字重/斜体/字距
+     写成行内重要样式。字号、颜色、装饰仍完全交给主题，不去动它的设计。 */
+  const LOGO_FONT_VAR = {
+    gilded: '--serif', inscription: '--serif', boutique: '--serif',
+    poster: '--font-condensed', outline: '--font-condensed',
+    grotesk: '--display', monolith: '--display', kinetic: '--display',
+    system: '--serif'
+  };
+  const LOGO_FACE_WEIGHT = {
+    gilded: 600, inscription: 600, boutique: 600,
+    poster: 400, outline: 400,
+    grotesk: 700, monolith: 300, kinetic: 700,
+    system: 500
+  };
+  function applyLogoTypeOverride(element, mode, recipe) {
+    if (element !== els.gameLogo && element !== els.appearanceLogo) return;
+    const key = mode === 'system' || !recipe ? 'system' : recipe.id;
+    const fontVar = LOGO_FONT_VAR[key];
+    if (!fontVar) return;
+    element.style.setProperty('font-family', `var(${fontVar})`, 'important');
+    element.style.setProperty('font-weight', String(LOGO_FACE_WEIGHT[key]), 'important');
+    element.style.setProperty('font-style', key === 'gilded' || key === 'boutique' || key === 'kinetic' ? 'italic' : 'normal', 'important');
+    element.style.setProperty('letter-spacing', 'var(--logo-track, 0em)', 'important');
+    element.style.setProperty('text-transform', key === 'system' || key === 'inscription' || key === 'outline'
+      ? 'uppercase'
+      : key === 'boutique' ? 'capitalize' : 'none', 'important');
+  }
+
   function setLogo(element, game, baseClass, options = {}) {
     if (!element) return;
     const mode = options.forceMode || state.settings.styleMode;
@@ -1176,6 +1346,12 @@
     // 决定是否换行 + 用更小的字号（.is-long-title）。
     element.classList.toggle('is-long-title', [...(element.textContent || '')].length > 14);
 
+    // 主题对首页字标常有 !important 字体覆盖；先写配方，再量宽度，才不会量到错的字体。
+    applyLogoTypeOverride(element, mode, recipe);
+    // 跟随封面的字色跟着 setLogo 一起刷，首页 / 外观 / 主题切换 / 启动四个入口都覆盖到；
+    // system 模式或内置主题在这里自动撤掉行内色，复位成主题墨色。
+    applyLogoInk(element, mode);
+
     fitLogo(element);
     if (options.animate) {
       void element.offsetWidth;
@@ -1189,6 +1365,87 @@
       .map(([label, value]) => `<span>${label} ${Math.round(value * 100)}%</span>`).join('');
   }
 
+  /* 读数里的字体名必须是**实际渲染出来的那个**，不是配方的名义字体。
+     配方只声明角色（grotesk 写的是 --logo-font: var(--display)），
+     具体字面由主题的 --font-display / --font-serif 决定：宋体型主题上
+     「现代无衬线 · NEO GROTESK」实际渲染成思源宋体，读数还写思源黑体就自相矛盾。
+     所以这里回读字标元素的计算 font-family，按首个子族回填。 */
+  /* 只把「确实就是那一款」的子族翻译成中文名；命中不了就原样回显子族名
+     （例如没装思源、实际落到微软雅黑，就写微软雅黑，不冒充思源）。 */
+  const FACE_ZH = [
+    [/source han serif|思源宋体|noto serif sc/i, '思源宋体'],
+    [/source han sans|思源黑体|noto sans sc/i, '思源黑体'],
+    [/songti|simsun/i, '宋体'],
+    [/microsoft yahei|msyh/i, '微软雅黑'],
+    [/cascadia mono|consolas/i, 'Cascadia Mono']
+  ];
+  function faceKind(name) {
+    if (/mono|cascadia|consolas/i.test(name)) return 'mono';
+    if (/serif|宋|songti|simsun|ming/i.test(name)) return 'serif';
+    if (/sans|黑|hei|yahei/i.test(name)) return 'sans';
+    return 'unknown';
+  }
+  function resolvedFace(element) {
+    if (!element) return null;
+    const cs = getComputedStyle(element);
+    const stack = cs.fontFamily || '';
+    const first = (stack.split(',')[0] || '').replace(/["']/g, '').trim();
+    if (!first) return null;
+    const zh = FACE_ZH.find(([re]) => re.test(first));
+    return { first, short: zh ? zh[1] : first, kind: faceKind(first), weight: cs.fontWeight, style: cs.fontStyle };
+  }
+  /* 字重 / 斜体 / 填充方式同样要量，不能抄配方写的「Bold · Cool gradient」：
+     主题常常把字重改成 500、把渐变换成平涂。 */
+  const WEIGHT_ZH = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Heavy', 900: 'Black' };
+  function fillWord(element) {
+    if (!element) return '平涂';
+    const cs = getComputedStyle(element);
+    const bg = cs.backgroundImage || '';
+    const clip = (cs.webkitBackgroundClip || cs.backgroundClip || '').toLowerCase();
+    const stroke = parseFloat(cs.webkitTextStrokeWidth || cs.getPropertyValue('-webkit-text-stroke-width')) || 0;
+    if (/gradient/.test(bg) && /text/.test(clip)) return '渐变填充';
+    if (stroke > 0) return '描边';
+    return '平涂';
+  }
+  function actualDetail(face, element) {
+    if (!face) return '';
+    const w = WEIGHT_ZH[String(face.weight)] || String(face.weight);
+    const italic = /italic|oblique/.test(face.style || '') ? ' · Italic' : '';
+    return `${face.short} · ${w}${italic} · ${fillWord(element)}`;
+  }
+  /* 配方自报的角色词（现代无衬线 / 描金衬线…）只在它和实际字面对得上时才用；
+     对不上（例如宋体型主题把 grotesk 渲染成宋体）就说实际那一类。 */
+  function recipeRoleName(recipe, kind) {
+    const own = RECIPE_ZH[recipe.id];
+    if (!own) return recipe.label;
+    if (!kind || kind === 'unknown' || faceKind(recipe.family) === kind) return own;
+    return kind === 'serif' ? '衬线字标' : kind === 'sans' ? '无衬线字标' : '等宽字标';
+  }
+
+  /* 「跟随封面」的样张必须跟首页主标题**同一套字**。
+     主题给字标套字体有两条路：批量规则里的 --logo-font / --logo-weight 变量，
+     或者直接对 .hero-logo 写 font-weight / letter-spacing。只抄变量会漏掉后一种
+     （实测 riot 主标题 900、样张仍是配方的 400），所以这里直接抄**算出来的值**：
+     字体族 / 字重 / 斜体 / 字距 / 行高 / 大小写。字距与行高按 em 折算，
+     这样样张字号比主标题小的时候比例仍然一致。 */
+  function syncChoiceType() {
+    const hero = els.gameLogo;
+    const card = els.adaptiveChoiceLogo;
+    if (!hero || !card) return;
+    const cs = getComputedStyle(hero);
+    const size = parseFloat(cs.fontSize) || 0;
+    card.style.fontFamily = cs.fontFamily;
+    card.style.fontWeight = cs.fontWeight;
+    card.style.fontStyle = cs.fontStyle;
+    card.style.textTransform = cs.textTransform;
+    if (size > 0) {
+      const track = cs.letterSpacing === 'normal' ? 0 : parseFloat(cs.letterSpacing);
+      if (Number.isFinite(track)) card.style.letterSpacing = `${(track / size).toFixed(4)}em`;
+      const line = parseFloat(cs.lineHeight);
+      if (Number.isFinite(line) && line > 0) card.style.lineHeight = (line / size).toFixed(3);
+    }
+  }
+
   function updateTypeReadout() {
     if (!els.typeRecipeName) return;
     const game = currentGame();
@@ -1196,8 +1453,9 @@
     $$('.type-readout').forEach((el) => el.classList.toggle('is-system', system));
 
     if (system) {
+      const sysFace = resolvedFace(els.systemChoiceLogo) || resolvedFace(els.appearanceLogo);
       els.typeRecipeName.textContent = 'GUGUOVA 统一字体';
-      els.typeRecipeSpec.textContent = '思源宋体 · 统一字标';
+      els.typeRecipeSpec.textContent = `${sysFace ? sysFace.short : '思源宋体'} · 统一字标`;
       els.typeSeedLabel.textContent = '统一字标';
       els.typeShuffleLabel.textContent = '系统固定';
       els.typeShuffleBtn.disabled = true;
@@ -1217,8 +1475,17 @@
 
     const recipe = recipeFor(game);
     const index = TYPE_RECIPES.findIndex((item) => item.id === recipe.id) + 1;
-    els.typeRecipeName.textContent = RECIPE_ZH[recipe.id] ? `${RECIPE_ZH[recipe.id]} · ${recipe.label}` : recipe.label;
-    els.typeRecipeSpec.textContent = `${recipe.family} · ${recipe.detail}`;
+    // 读数必须读**卡片上真正那一套字**：之前读的是外观页顶部的大字标，
+    // 它跟样张卡的字体来源不同（前者吃主题批量覆盖，后者吃配方），
+    // 于是出现过「写思源黑体、卡上是宋体斜体」的自相矛盾。
+    const face = resolvedFace(els.adaptiveChoiceLogo) || resolvedFace(els.gameLogo);
+    // 配方名（NEO GROTESK / GILDED SERIF…）只有在它和实际字面对得上时才写；
+    // 对不上就写「衬线字标 · 思源宋体」，别出现「衬线字标 · NEO GROTESK」这种自相矛盾的组合。
+    const agrees = face && faceKind(recipe.family) === face.kind;
+    els.typeRecipeName.textContent = agrees
+      ? `${RECIPE_ZH[recipe.id] || recipe.label} · ${recipe.label}`
+      : `${recipeRoleName(recipe, face && face.kind)} · ${face ? face.short : recipe.family}`;
+    els.typeRecipeSpec.textContent = actualDetail(face, els.adaptiveChoiceLogo) || `${recipe.family} · ${recipe.detail}`;
     els.typeSeedLabel.textContent = `方案 ${String(index).padStart(2, '0')} · 第 ${String(state.settings.typeSeed + 1).padStart(2, '0')} 版`;
     els.typeShuffleLabel.textContent = '换一套';
     els.typeShuffleBtn.disabled = false;
@@ -3804,6 +4071,12 @@
       </button>
     `).join('');
 
+    // 「跟随封面」的卡片字色按每张卡的封面单独解；主题卡面保持原样。
+    Array.from(els.rail.children).forEach((tile) => {
+      const game = state.games[Number(tile.dataset.index)];
+      if (game) applyCoverInk(tile, game);
+    });
+
     markMedia(els.rail);
 
     const count = shelfCount();
@@ -3820,6 +4093,7 @@
       const index = Number(tile.dataset.index);
       const game = state.games[index];
       if (!game) return;
+      applyCoverInk(tile, game);
       const active = index === state.index;
       tile.classList.toggle('is-active', active);
       tile.setAttribute('aria-current', active ? 'true' : 'false');
@@ -4904,6 +5178,7 @@
     const game = currentGame();
     const adaptive = state.settings.styleMode === 'adaptive';
     document.documentElement.classList.toggle('is-nova-system', !adaptive);
+    document.documentElement.dataset.styleMode = state.settings.styleMode;
     applyAccent(game);
 
     setElementCta(els.playBtn, adaptive ? 'cta-adaptive' : 'cta-system', game);
@@ -4921,6 +5196,11 @@
     const choiceText = game ? shortName(game) : 'GUGUOVA';
     setLogo(els.adaptiveChoiceLogo, game, 'choice-logo', { forceMode: 'adaptive', text: choiceText });
     setLogo(els.systemChoiceLogo, game, 'choice-logo', { forceMode: 'system', text: choiceText });
+    // 「跟随封面」的样张照抄首页主标题的字体（族 / 字重 / 斜体 / 字距 / 行高 / 大小写），
+    // 否则它会落回配方自带的字体，和封面对不上。
+    syncChoiceType();
+    // 两张样张卡的字标颜色依赖当前主题 + 当前封面，时机必须在这里（主题已生效、封面色已注入）。
+    solveChoiceInk();
 
     const action = actionInfo(game);
     if (els.appearanceCtaLabel) els.appearanceCtaLabel.textContent = action.label;
@@ -11148,6 +11428,10 @@
     dropImport: (paths) => call('resolveDrop', { paths: Array.isArray(paths) ? paths : [paths] }),
     clearSelection: devClearSelection,
     refit: refitLogos,
+    // QA/dev：改了 --logo-accent 之后重算「外观语言 · 跟随封面」的墨色。
+    solveChoiceInk,
+    // QA/dev：首页卡片字色（按每张卡自己的封面解）。
+    applyCoverInk,
     // Headless capture support. The nav buttons deliberately refuse to switch
     // views while any surface is open (`if (state.overlay) return`), and a
     // screenshot tool drives the DOM directly, so it can walk away leaving

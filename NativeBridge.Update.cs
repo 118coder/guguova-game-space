@@ -176,11 +176,12 @@ public sealed partial class NativeBridge
         if (string.Equals(Path.GetFileName(target), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
             return new { ok = false, error = "当前是从 dotnet 运行时启动的，请手动运行更新包" };
 
-        /* The folder (net48) host shares the exe name GUGUOVA, so the file
-           name cannot tell the two apart. Replacing a folder install with the
-           single-file build would leave two runtimes fighting over src/ — refuse
-           and point at the right package instead. */
-        if (Environment.Version.Major < 5)
+        /* 文件夹版与单文件版共用 GUGUOVA.exe 这个名字，光看文件名分不出来。
+           判断依据改成 exe 旁边的目录结构：文件夹版把 src/ 与 themes/ 摊在同目录，
+           单文件版资源内嵌、exe 旁边是干净的。以前用 Environment.Version.Major < 5
+           判断，net48 编出来的单文件版 Major 也是 4，被误判成文件夹版，整个替换流程
+           根本走不到 —— 这才是单文件用户「重启并升级」失效的真正原因。 */
+        if (IsFolderInstall(target))
         {
             return new
             {
@@ -456,6 +457,26 @@ public sealed partial class NativeBridge
             Thread.Sleep(120);
         }
         return false;
+    }
+
+    /// <summary>文件夹版把 src/ 与 themes/ 摊在 exe 同目录，单文件版资源内嵌、旁边
+    /// 没有这两个目录。不能用 .NET 版本判断：net48 编的单文件版 Major 也是 4，
+    /// 会被当成文件夹版而拒绝升级。两个目录都在才算文件夹版，缺一个就按单文件版走。
+    /// </summary>
+    private static bool IsFolderInstall(string exePath)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(exePath);
+            if (string.IsNullOrWhiteSpace(folder)) return false;
+            return Directory.Exists(Path.Combine(folder, "src"))
+                && Directory.Exists(Path.Combine(folder, "themes"));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("install kind", ex);
+            return false;
+        }
     }
 
     /* Both hosts compile this file, and the folder (net48) build has none of

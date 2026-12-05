@@ -250,6 +250,12 @@
       </button>
     `).join('');
 
+    // 「跟随封面」的卡片字色按每张卡的封面单独解；主题卡面保持原样。
+    Array.from(els.rail.children).forEach((tile) => {
+      const game = state.games[Number(tile.dataset.index)];
+      if (game) applyCoverInk(tile, game);
+    });
+
     markMedia(els.rail);
 
     const count = shelfCount();
@@ -266,6 +272,7 @@
       const index = Number(tile.dataset.index);
       const game = state.games[index];
       if (!game) return;
+      applyCoverInk(tile, game);
       const active = index === state.index;
       tile.classList.toggle('is-active', active);
       tile.setAttribute('aria-current', active ? 'true' : 'false');
