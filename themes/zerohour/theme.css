@@ -827,13 +827,7 @@ html[data-theme="zerohour"] .appearance-preview-copy .appearance-logo {
 .style-choice-head { color: var(--zh-paper); font-weight: 700; }
 
 /* The style cards are dark; the mini wordmark must be paper, not ink. */
-html[data-theme="zerohour"] .style-choice .choice-logo {
-  --logo-color: var(--zh-paper);
-  --logo-fill: currentColor;
-  color: var(--zh-paper);
-  -webkit-text-fill-color: currentColor;
-  text-shadow: none;
-}
+
 .style-choice-head span:not(.choice-radio) { color: var(--zh-paper); }
 .style-choice-head em { color: var(--zh-yellow); font-family: var(--font-display); font-size: 9px; letter-spacing: .1em; }
 .choice-radio { border-radius: 0; border: 2px solid var(--zh-paper); }
@@ -2495,3 +2489,26 @@ html[data-theme="zerohour"].calm .view-home .hero-inner > .hero-logo { order: 2;
 html[data-theme="zerohour"].calm .view-home .hero-inner > .meta-row { order: 3; }
 html[data-theme="zerohour"].calm .view-home .hero-inner > .tagline { order: 4; }
 html[data-theme="zerohour"].calm .view-home .hero-inner > .cta-row { order: 5; }
+
+/* 外观语言 · 跟随封面（zerohour）：CRT：封面色当荧光粉，字心留纸色，外面一圈同色辉光。
+   封面主色 --logo-accent 由宿主按游戏写入；本主题只声明
+   --choice-mix（封面色占多少）、--choice-base（本该用的墨/纸）、--choice-bg（卡片底色），
+   可读的最终墨色由宿主解出来写进 --choice-ink，所以再怪的封面色也不会糊。
+   默认卡始终是本主题的中性墨色。 */
+html[data-theme="zerohour"] .style-choice[data-style="adaptive"] .choice-logo {
+  --choice-mix: 60%;
+  --choice-base: var(--zh-paper);
+  --choice-bg: var(--zh-panel);
+  color: var(--choice-ink, var(--choice-base)) !important;
+  -webkit-text-fill-color: var(--choice-ink, var(--choice-base)) !important;
+  background: none !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--choice-ink, var(--choice-base)) 58%, transparent), 0 0 22px color-mix(in srgb, var(--choice-ink, var(--choice-base)) 30%, transparent) !important;
+  filter: none !important;
+}
+html[data-theme="zerohour"] .style-choice[data-style="system"] .choice-logo {
+  color: var(--zh-paper) !important;
+  -webkit-text-fill-color: var(--zh-paper) !important;
+  background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}

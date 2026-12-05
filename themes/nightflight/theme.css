@@ -1315,13 +1315,7 @@ html[data-theme="nightflight"] .launch-bar i { background: var(--nf-lime); }
 }
 
 /* 字标卡片在深色面板上必须回到米白 */
-html[data-theme="nightflight"] .style-choice .choice-logo {
-  color: var(--nf-cream) !important;
-  -webkit-text-fill-color: var(--nf-cream) !important;
-  background: none !important;
-  filter: none !important;
-  text-shadow: none !important;
-}
+
 html[data-theme="nightflight"] .style-choice.is-active .choice-logo {
   color: var(--nf-lime) !important;
   -webkit-text-fill-color: var(--nf-lime) !important;
@@ -1501,3 +1495,26 @@ html[data-theme="nightflight"].calm .view-home .hero-inner > .cta-row { order: 5
 html[data-theme="nightflight"].calm .view-home .tile { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 8px; width: clamp(150px, 13vw, 186px); padding: 5px 7px; }
 html[data-theme="nightflight"].calm .view-home .tile-art { width: 40px; aspect-ratio: 16 / 10; }
 html[data-theme="nightflight"].calm .view-home .tile-label { flex-direction: column; align-items: flex-start; gap: 0; padding: 0; background: none; }
+
+/* 外观语言 · 跟随封面（nightflight）：夜航：封面色当仪表灯，奶白字心 + 同色微光。
+   封面主色 --logo-accent 由宿主按游戏写入；本主题只声明
+   --choice-mix（封面色占多少）、--choice-base（本该用的墨/纸）、--choice-bg（卡片底色），
+   可读的最终墨色由宿主解出来写进 --choice-ink，所以再怪的封面色也不会糊。
+   默认卡始终是本主题的中性墨色。 */
+html[data-theme="nightflight"] .style-choice[data-style="adaptive"] .choice-logo {
+  --choice-mix: 62%;
+  --choice-base: var(--nf-cream);
+  --choice-bg: var(--nf-panel);
+  color: var(--choice-ink, var(--choice-base)) !important;
+  -webkit-text-fill-color: var(--choice-ink, var(--choice-base)) !important;
+  background: none !important;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--choice-ink, var(--choice-base)) 58%, transparent), 0 0 22px color-mix(in srgb, var(--choice-ink, var(--choice-base)) 30%, transparent) !important;
+  filter: none !important;
+}
+html[data-theme="nightflight"] .style-choice[data-style="system"] .choice-logo {
+  color: var(--nf-cream) !important;
+  -webkit-text-fill-color: var(--nf-cream) !important;
+  background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}

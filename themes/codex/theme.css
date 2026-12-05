@@ -2541,13 +2541,26 @@ html[data-theme="codex"].calm .view-home .hero-inner > .tagline { order: 3; }
 html[data-theme="codex"].calm .view-home .hero-inner > .meta-row { order: 4; }
 html[data-theme="codex"].calm .view-home .hero-inner > .cta-row { order: 5; }
 
-/* 外观语言的两张样张卡：主题只接管颜色。
-   字标的字体 / 字重 / 字距必须回到用户选的那一套（跟随封面 vs GUGUOVA 默认），
-   否则两张卡会渲染成同一个字体，预览就失去意义；
-   主题批量覆盖里只保留首屏、详情、外观大样张、编辑器与启动幕的字标。 */
-html[data-theme="codex"] .style-choice .choice-logo {
-  color: var(--codex-gold) !important;
-  -webkit-text-fill-color: var(--codex-gold) !important;
+/* 外观语言 · 跟随封面（codex）：铜版：封面色混进金箔，压箔的光泽还在，颜色换成这本的。
+   封面主色 --logo-accent 由宿主按游戏写入；本主题只声明
+   --choice-mix（封面色占多少）、--choice-base（本该用的墨/纸）、--choice-bg（卡片底色），
+   可读的最终墨色由宿主解出来写进 --choice-ink，所以再怪的封面色也不会糊。
+   默认卡始终是本主题的中性墨色。 */
+html[data-theme="codex"] .style-choice[data-style="adaptive"] .choice-logo {
+  --choice-mix: 58%;
+  --choice-base: var(--cx-gold-hi);
+  --choice-bg: var(--cx-panel);
+  color: transparent !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--choice-ink, var(--choice-base)) 42%, #f6e3bb) 0%, color-mix(in srgb, var(--choice-ink, var(--choice-base)) 58%, #a9874e) 100%) !important;
+  background-clip: text !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+html[data-theme="codex"] .style-choice[data-style="system"] .choice-logo {
+  color: var(--cx-gold-hi) !important;
+  -webkit-text-fill-color: var(--cx-gold-hi) !important;
   background: none !important;
   text-shadow: none !important;
   filter: none !important;

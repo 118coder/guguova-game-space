@@ -309,6 +309,10 @@
     dropImport: (paths) => call('resolveDrop', { paths: Array.isArray(paths) ? paths : [paths] }),
     clearSelection: devClearSelection,
     refit: refitLogos,
+    // QA/dev：改了 --logo-accent 之后重算「外观语言 · 跟随封面」的墨色。
+    solveChoiceInk,
+    // QA/dev：首页卡片字色（按每张卡自己的封面解）。
+    applyCoverInk,
     // Headless capture support. The nav buttons deliberately refuse to switch
     // views while any surface is open (`if (state.overlay) return`), and a
     // screenshot tool drives the DOM directly, so it can walk away leaving

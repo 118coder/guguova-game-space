@@ -37,6 +37,7 @@
     const game = currentGame();
     const adaptive = state.settings.styleMode === 'adaptive';
     document.documentElement.classList.toggle('is-nova-system', !adaptive);
+    document.documentElement.dataset.styleMode = state.settings.styleMode;
     applyAccent(game);
 
     setElementCta(els.playBtn, adaptive ? 'cta-adaptive' : 'cta-system', game);
@@ -54,6 +55,11 @@
     const choiceText = game ? shortName(game) : 'GUGUOVA';
     setLogo(els.adaptiveChoiceLogo, game, 'choice-logo', { forceMode: 'adaptive', text: choiceText });
     setLogo(els.systemChoiceLogo, game, 'choice-logo', { forceMode: 'system', text: choiceText });
+    // 「跟随封面」的样张照抄首页主标题的字体（族 / 字重 / 斜体 / 字距 / 行高 / 大小写），
+    // 否则它会落回配方自带的字体，和封面对不上。
+    syncChoiceType();
+    // 两张样张卡的字标颜色依赖当前主题 + 当前封面，时机必须在这里（主题已生效、封面色已注入）。
+    solveChoiceInk();
 
     const action = actionInfo(game);
     if (els.appearanceCtaLabel) els.appearanceCtaLabel.textContent = action.label;
