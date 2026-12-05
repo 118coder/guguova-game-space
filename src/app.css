@@ -791,9 +791,11 @@ html[data-theme] .scan-source { color: var(--accent-text, var(--accent)); }
   color: #10120f;
 }
 
+/* "Already in library" is a neutral state: use theme ink, not a fixed mint
+   that only reads on dark themes (same family as the Steam privilege tag). */
 .scan-row.is-imported .scan-check {
-  border-color: rgba(127, 227, 192, .4);
-  color: #7fe3c0;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--hair, transparent));
+  color: var(--accent-text, var(--ink));
 }
 
 .scan-source {
@@ -1178,14 +1180,18 @@ html[data-input="gamepad"] .steam-mode.is-pad-focus {
   color: var(--faint);
 }
 
+/* Status words carry the meaning; colour only echoes the active theme.
+   The old fixed mint (#7fe3c0) and amber were identical in all 13 themes —
+   invisible against paper themes and off-palette on dusk/grimoire.
+   Accent is a marker (border only); small text uses the readable accent token. */
 .steam-privilege-tag[data-state="warn"] {
-  color: var(--accent);
-  border-color: rgba(255, 180, 94, .42);
+  color: var(--accent-text, var(--ink));
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--hair, transparent));
 }
 
 .steam-privilege-tag[data-state="ok"] {
-  color: #7fe3c0;
-  border-color: rgba(127, 227, 192, .38);
+  color: var(--muted, inherit);
+  border-color: var(--hair);
 }
 
 .steam-privilege .settings-note {

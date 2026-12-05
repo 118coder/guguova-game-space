@@ -86,6 +86,7 @@ public sealed partial class LauncherService
             var scope = new LauncherTreeScope
             {
                 Root = launcherDir,
+                LauncherPath = game.LauncherPath ?? "",
                 Preexisting = new HashSet<int>(ProcessIdsUnder(launcherDir))
             };
             lock (_gate) _launcherTreeScopes[game.Id] = scope;

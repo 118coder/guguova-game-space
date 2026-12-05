@@ -97,6 +97,19 @@ fi
 # ---------------------------------------------------------------- 2. audit (optional)
 # The theme contract gate is cheap and needs no host, so it always runs.
 run "audit: theme interface slots" node tools/theme-slot-check.js --strict
+# No new hardcoded semantic colour may bypass the theme tokens (existing ones
+# are frozen in token-guard.baseline.json). This is the build-time half of the
+# "new control must match its theme" contract — see THEME-DESIGN-SPEC §3.2.1.
+run "audit: token guard (no new raw semantic colours)" node tools/token-guard.js
+# Hidden/conditional surfaces (installed / needs-fix / running …) are invisible
+# to audit-contrast.js. This headless check measures their text so a control
+# behind a condition cannot hide an off-theme colour from every theme×view run.
+# Report-only: known borderline weak text is tracked; use --strict in CI for a hard gate.
+run "audit: hidden-surface states" node tools/audit-states.js
+# Feature + layout gates run headless (no WebView2 session needed) and fail the
+# release on regressions: a broken control or a clipped theme must not ship.
+run "audit: feature checks" node tools/feature-checks.js
+run "audit: layout screenshots (14 themes)" node tools/headless-shots.js --views=settings,home,library,detail --out="../_shots/release/$VERSION/layout"
 # src/app.js must be the fresh assembly of src/app/* parts — a stale file here
 # would ship dead renderer code and any parts-only edit would be silently lost.
 run "audit: app.js assembled from src/app/*" node tools/build-app.js --check

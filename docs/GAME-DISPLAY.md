@@ -152,6 +152,7 @@ Magpie 默认有 3 秒倒计时，所以 6 秒窗口足够。
 | --- | --- | --- | --- |
 | `fullscreenScale` | `GameEntry`（可空 bool） | null | null 跟随启动器；true/false 为玩家显式选择 |
 | `minimizeOnLaunch` | `PlayerSettings` | true | 游戏窗口出现后最小化启动器 |
+| `launcherKillTimeoutMinutes` | `PlayerSettings` | 30 | 分离启动器等多久没等到游戏本体才允许强杀，设置页可调 1–240 分钟 |
 | `scalingEngine` | `PlayerSettings` | `auto` | `auto` / `native` / `off` |
 | `magpiePath` | `PlayerSettings`（可空） | null | 便携版 Magpie 的手动路径 |
 

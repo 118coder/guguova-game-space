@@ -185,6 +185,13 @@ public sealed partial class LauncherService
         try
         {
             var pid = process.Id;
+            int self;
+            using (var current = Process.GetCurrentProcess()) { self = current.Id; }
+            if (pid == self)
+            {
+                Log.Write($"stop self-guard {gameId} pid={pid}");
+                return true;
+            }
             using (var killer = Process.Start(new ProcessStartInfo("taskkill", $"/PID {pid} /T /F")
             {
                 CreateNoWindow = true,
@@ -322,9 +329,9 @@ public sealed partial class LauncherService
             _sessionStarts.Remove(gameId);
         }
 
-        // The separated launcher's tree (cmd, bundled server, patcher) goes
-        // down with the game body.
-        KillLauncherTree(gameId);
+        // Clean up detached servers only. The player's own login launcher is
+        // left open — closing it is the player's decision, not ours.
+        KillLauncherTree(gameId, preserveLauncher: true);
 
         var seconds = EffectiveSeconds(gameId, started);
         var crashed = false;

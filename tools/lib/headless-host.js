@@ -331,6 +331,7 @@ function bootPayload(themes) {
       libraryTagCount: 3,
       compatibilityTier: 'auto',
       minimizeOnLaunch: true,
+      launcherKillTimeoutMinutes: 30,
       scalingEngine: 'auto',
       magpiePath: null,
       scalingHotkey: 3137,
@@ -667,7 +668,7 @@ function mockScript() {
         ]
       };
       case 'scanManifests': return { ok: true, count: 0, items: [] };
-      case 'steamPrivilege': return { ok: true, adminLayer: false, steamElevated: false, launcherElevated: false, needsFix: false, note: '普通权限' };
+      case 'steamPrivilege': return { ok: true, installed: true, adminLayer: false, steamElevated: false, launcherElevated: false, needsFix: false, note: 'Steam 以普通权限运行，不会再触发提权弹窗。' };
       case 'magpieStatus': return { ok: true, bundled: true, running: false, path: 'engine\\\\magpie\\\\Magpie.exe' };
       case 'startupState': return { ok: true, state: { enabled: false, pointsHere: true, command: '', exePath: '' } };
       case 'fullscreenState': return { ok: true, fullscreen: false };

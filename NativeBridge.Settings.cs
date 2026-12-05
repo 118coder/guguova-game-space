@@ -62,6 +62,8 @@ public sealed partial class NativeBridge
                 settings.StartupFullscreen = startupFullscreen.GetBoolean();
             if (args.TryGetProperty("minimizeOnLaunch", out var minimize) && minimize.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 settings.MinimizeOnLaunch = minimize.GetBoolean();
+            if (args.TryGetProperty("launcherKillTimeoutMinutes", out var killTimeout) && killTimeout.TryGetInt32(out var killMinutes))
+                settings.LauncherKillTimeoutMinutes = Math.Max(1, Math.Min(240, killMinutes));
             if (args.TryGetProperty("idlePauseMinutes", out var idlePause) && idlePause.TryGetInt32(out var idleMinutes))
                 settings.IdlePauseMinutes = Math.Max(0, Math.Min(120, idleMinutes));
             if (args.TryGetProperty("libraryTagCount", out var tagCount) && tagCount.TryGetInt32(out var tagCountValue))

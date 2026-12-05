@@ -41,6 +41,8 @@
       scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(boot.settings?.scaleWindowH) || 720))),
       scaleAlgorithm: typeof boot.settings?.scaleAlgorithm === 'string' ? boot.settings.scaleAlgorithm : '',
       minimizeOnLaunch: boot.settings?.minimizeOnLaunch !== false,
+      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+        Math.round(Number(boot.settings?.launcherKillTimeoutMinutes) || 30))),
       scalingEngine: ['auto', 'native', 'off'].includes(boot.settings?.scalingEngine)
         ? boot.settings.scalingEngine : 'auto',
       magpiePath: boot.settings?.magpiePath || null,

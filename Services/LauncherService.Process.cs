@@ -1,6 +1,7 @@
 // 进程发现与清理：等待游戏本体进程、进程身份匹配、启动器进程树清理。
 // LauncherService 的 partial 领域分片之一，见 Services/LauncherService.cs 主文件。
 
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -23,7 +24,11 @@ public sealed partial class LauncherService
         // Processes of the body exe that already exist are skipped: the watch
         // is waiting for the one THIS launcher start produces.
         var known = new HashSet<int>(BodyProcessPids(game));
-        var budget = TimeSpan.FromMinutes(5);
+        // Player-configurable: 设置 → 启动与关闭. 30 minutes by default;
+        // the clamp is repeated here so a hand-edited library.json can never
+        // turn the wait into zero (instant kill) or an unbounded hang.
+        var timeoutMinutes = Math.Max(1, Math.Min(240, _store.Library.Settings.LauncherKillTimeoutMinutes));
+        var budget = TimeSpan.FromMinutes(timeoutMinutes);
         // Closing the login window used to leave the entry pending until the
         // whole budget ran out, and every later click answered 正在等待游戏本体
         // 进程. The body still gets a grace window because a launcher can exit
@@ -68,7 +73,9 @@ public sealed partial class LauncherService
                             _launchOptions.Remove(gameId);
                         }
                         DisposeLauncherJob(gameId);
-                        KillLauncherTree(gameId);
+                        // No game body ever appeared: this is the one case
+                        // where force-closing the stuck launcher is right.
+                        KillLauncherTree(gameId, preserveLauncher: false);
                         Log.Write($"launcher closed without body {game.Name} launcher={game.LauncherPath}");
                         GameFailed?.Invoke(gameId,
                             "游戏启动器已经关闭，没有等到游戏本体。重新点开始游戏就会再拉起启动器。");
@@ -87,7 +94,7 @@ public sealed partial class LauncherService
                     _launchOptions.Remove(gameId);
                 }
                 DisposeLauncherJob(gameId);
-                KillLauncherTree(gameId);
+                KillLauncherTree(gameId, preserveLauncher: false);
                 Log.Write($"launcher body timeout {game.Name} launcher={game.LauncherPath}");
                 GameFailed?.Invoke(gameId,
                     "游戏启动器已运行，但没有等到游戏本体进程。可能需要在启动器中手动开始游戏，或确认“游戏程序”填的是本体 exe。");
@@ -498,13 +505,18 @@ public sealed partial class LauncherService
         }
     }
 
-    /// <summary>Kills whatever the separated launcher left running once the
-    /// game body is gone. A one-click .bat that starts a bundled game server
-    /// would otherwise keep the server alive (holding its ports, answering
-    /// nothing) and break every later launch — the failure that shipped this.
-    /// Best-effort: a launcher that already exited on its own has nothing to
-    /// kill, and an elevated survivor simply wins.</summary>
-    private void KillLauncherTree(string gameId)
+    /// <summary>Cleans up after a separated-launcher session. The player's own
+    /// launcher is NOT a kill target on a normal exit or an explicit Stop:
+    /// closing that window is the player's call. Only a launcher that never
+    /// produced a game body (timeout / error) is force-closed, and only after
+    /// its PID is verified to be the launcher we actually started.
+    ///
+    /// The detached-server cleanup stays: a one-click .bat that uses `start`
+    /// leaves a headless server holding its ports after cmd is gone. We sweep
+    /// only processes that appeared during THIS session under the launcher
+    /// folder, and skip the launcher itself, its windowed login processes and
+    /// this launcher's own PID.</summary>
+    private void KillLauncherTree(string gameId, bool preserveLauncher = true)
     {
         DisposeLauncherJob(gameId);
         var pid = 0;
@@ -526,7 +538,17 @@ public sealed partial class LauncherService
             foreach (var session in _sessions.Values) active.Add(session.ProcessId);
         }
 
-        if (pid > 0)
+        int self;
+        using (var current = Process.GetCurrentProcess()) { self = current.Id; }
+        // PIDs get recycled. A stale launcher PID that now belongs to us must
+        // never reach taskkill — that is how the launcher itself got closed.
+        if (pid == self)
+        {
+            Log.Write($"launcher tree self-guard {gameId} pid={pid}");
+            pid = 0;
+        }
+
+        if (!preserveLauncher && pid > 0 && IsStillThisLauncher(pid, scope))
         {
             try
             {
@@ -545,19 +567,20 @@ public sealed partial class LauncherService
                 Log.Write($"launcher tree kill skipped {gameId} pid={pid}: {ex.Message}");
             }
         }
+        else if (pid > 0)
+        {
+            Log.Write($"launcher tree preserved {gameId} pid={pid}");
+        }
 
+        if (scope == null || string.IsNullOrWhiteSpace(scope.Root)) return;
         // The real DNF case proved why /T alone is not enough: the .bat does
         // `start` on the server, cmd exits while the body is still loading,
         // and the server becomes an orphan whose parent PID no longer exists.
-        // Sweep the launcher folder for processes that appeared during THIS
-        // session only; anything that was already there is left untouched.
-        if (scope == null || string.IsNullOrWhiteSpace(scope.Root)) return;
-        int self;
-        using (var current = Process.GetCurrentProcess()) { self = current.Id; }
         foreach (var orphan in ProcessIdsUnder(scope.Root))
         {
             if (scope.Preexisting.Contains(orphan) || orphan == pid || orphan == self ||
                 active.Contains(orphan)) continue;
+            if (preserveLauncher && IsLauncherSide(orphan, pid, scope)) continue;
             try
             {
                 using var process = Process.GetProcessById(orphan);
@@ -570,6 +593,60 @@ public sealed partial class LauncherService
                 Log.Write($"launcher orphan kept {gameId} pid={orphan}: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>Guards the force-close path: a dead PID reused by another
+    /// program (or by this launcher) is not the launcher we started.</summary>
+    private static bool IsStillThisLauncher(int pid, LauncherTreeScope? scope)
+    {
+        if (scope == null || string.IsNullOrWhiteSpace(scope.LauncherPath)) return true;
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            if (process.HasExited) return false;
+            var path = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(scope.LauncherPath),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Processes that belong to the player's login side of the
+    /// session: the launcher we started, its exe, and windowed processes that
+    /// sit in the launcher's own folder (a login window). A server living in a
+    /// subfolder — the DNF `start` server, for example — is NOT protected even
+    /// when its console happens to be visible.</summary>
+    private static bool IsLauncherSide(int candidatePid, int launcherPid, LauncherTreeScope scope)
+    {
+        if (candidatePid == launcherPid && launcherPid > 0) return true;
+        try
+        {
+            using var process = Process.GetProcessById(candidatePid);
+            if (process.HasExited) return false;
+            var path = process.MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(path)) return false;
+
+            if (!string.IsNullOrWhiteSpace(scope.LauncherPath) &&
+                string.Equals(Path.GetFullPath(path), Path.GetFullPath(scope.LauncherPath),
+                    StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (process.MainWindowHandle == IntPtr.Zero) return false;
+            var dir = (Path.GetDirectoryName(Path.GetFullPath(path)) ?? "").TrimEnd('\\', '/');
+            var launcherDir = !string.IsNullOrWhiteSpace(scope.LauncherPath)
+                ? (Path.GetDirectoryName(Path.GetFullPath(scope.LauncherPath)) ?? "").TrimEnd('\\', '/')
+                : Path.GetFullPath(scope.Root).TrimEnd('\\', '/');
+            return string.Equals(dir, launcherDir, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            // Protected or already gone: do not treat it as a login process.
+        }
+        return false;
     }
 
     /// <summary>PIDs whose executable lives under this folder. Protected

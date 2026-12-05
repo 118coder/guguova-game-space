@@ -383,6 +383,13 @@
     if (els.settingsStartupRow) els.settingsStartupRow.addEventListener('click', toggleStartup);
     if (els.settingsStartupFullscreenRow) els.settingsStartupFullscreenRow.addEventListener('click', toggleStartupFullscreen);
     if (els.settingsMinimizeRow) els.settingsMinimizeRow.addEventListener('click', toggleMinimizeSetting);
+    if (els.settingsLauncherTimeout) els.settingsLauncherTimeout.addEventListener('change', () => {
+      const minutes = Math.min(240, Math.max(1, Math.round(Number(els.settingsLauncherTimeout.value) || 30)));
+      els.settingsLauncherTimeout.value = String(minutes);
+      state.settings.launcherKillTimeoutMinutes = minutes;
+      saveSettings();
+      toast(`启动器超时强杀：${minutes} 分钟`, 'check');
+    });
     if (els.settingsHotkeyRow) els.settingsHotkeyRow.addEventListener('click', () => {
       if (state.hotkeyRecording) cancelHotkeyRecording();
       else beginHotkeyRecording();

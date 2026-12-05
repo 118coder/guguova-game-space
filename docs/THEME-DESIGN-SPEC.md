@@ -129,6 +129,56 @@ html[data-theme] .text-btn { color: var(--accent-text, currentColor); }
 html[data-theme] .field-label em { color: var(--accent-text, currentColor); opacity: .9; }
 ```
 
+### 3.2.1 新增控件必查表（防遗漏）
+
+> 这条清单解决的是反复出现的同类事故：新按钮/徽章/状态文字在共享 `src/*.css`
+> 里写了死色（如 `#7fe3c0`），13 套主题 + nova 都没有覆盖，12 个主题里和谐、
+> 2 个纸面主题里刺眼或不可读。**先例**：Steam 权限徽章（本版本修复）、
+> `.manage-steam-state`（1.16.3）、`.detail-sessions .session-flag`。
+> 写任何新控件前先对照下表，写完必须过三道自动检查（见本节末）。
+
+| 你要加的东西 | 文字色 | 边框/描边 | 填充/背景 | 禁止 |
+| --- | --- | --- | --- | --- |
+| 普通按钮 | `var(--ink)` / `var(--accent-text)` | `var(--hair)` 或 `color-mix(in srgb, var(--accent) 46%, var(--hair))` | `var(--accent)` | 死 hex 文字色 |
+| 徽章/标签（正常态） | `var(--muted)` | `var(--hair)` | 主题纸色 | `#7fe3c0` 等固定状态色 |
+| 徽章/标签（警示态） | `var(--accent-text, var(--ink))` | accent 混合 `--hair` | 透明 | `rgba(255,180,94,.42)` 等固定色 |
+| 强调小字（眉标/脚注/数值） | `var(--accent-text, var(--accent))` | — | — | 直接用 `--accent` 当文字 |
+| 说明/路径 | `var(--muted)` | — | — | 固定亮/暗 tint |
+| 眉标/时间/脚注 | `var(--faint)` | — | — | 低于 4.5:1 的自定义色 |
+| 图标圆点/进度点 | — | — | `var(--accent)` | 固定绿/橙 |
+| 危险/删除 | `var(--accent-text, var(--ink))` | 主题 danger | 主题 danger | 拿 danger 做普通提醒 |
+
+语义由**文字本身**承载（"普通权限"/"需要修复"），颜色只做主题化呼应；两种状态
+可以同色系，靠文字区分——不要靠"固定红=危险、固定绿=正常"的通用色，那不是任何
+一套主题的语言。
+
+可复制模板（共享 `src/*.css`，不含任何裸色）：
+
+```css
+.my-new-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  font-size: var(--text-micro);
+  color: var(--muted);
+}
+.my-new-tag[data-state="warn"] {
+  color: var(--accent-text, var(--ink));
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--hair, transparent));
+}
+```
+
+**写完必须过的三道检查**（任何一道失败都不算完成）：
+
+1. `node tools/token-guard.js` — 新增的语义色裸字面量直接报错（存量已冻结在
+   `token-guard.baseline.json`，把清理掉的条目从基线删除即可逐步收敛）。
+2. `node tools/audit-contrast.js --views=settings,...` — 可见文字的 WCAG AA 检查。
+3. `node tools/audit-states.js` — 隐藏区块（条件显示/初始 hidden）里的文字检查，
+   专抓"从没被渲染所以从没被测"的控件；`--strict` 把弱文字也计入失败。
+
+若控件依赖桥接返回的字段来决定显隐（如 `info.installed`），确认 `tools/lib/headless-host.js`
+的同名 mock 返回了该字段——缺字段会让控件在全部 14 主题 × 18 视图审计里永久隐藏。
+
 ### 3.3 全局文字基线（深色/中性）
 
 | 令牌 | 1.12.0 | 1.13.0 | 用途 |
