@@ -389,7 +389,7 @@ html[data-theme="endfield"] .icon-btn.heart.active .ic {
 #kickerLabel::before { content: "// "; color: rgba(22, 22, 22, .46); }
 
 /* one voice for every recipe: wide, heavy, ink */
-html[data-theme="endfield"] :is(.hero-logo, .detail-logo, .appearance-logo, .choice-logo, .editor-logo) {
+html[data-theme="endfield"] :is(.hero-logo, .detail-logo, .appearance-logo, .editor-logo) {
   --logo-font: var(--font-display);
   --logo-weight: 800;
   --logo-style: normal;
@@ -2313,3 +2313,15 @@ html[data-theme="endfield"].calm .view-home .hero-inner > .hero-logo { order: 2;
 html[data-theme="endfield"].calm .view-home .hero-inner > .meta-row { order: 3; }
 html[data-theme="endfield"].calm .view-home .hero-inner > .tagline { order: 4; }
 html[data-theme="endfield"].calm .view-home .hero-inner > .cta-row { order: 5; }
+
+/* 外观语言的两张样张卡：主题只接管颜色。
+   字标的字体 / 字重 / 字距必须回到用户选的那一套（跟随封面 vs GUGUOVA 默认），
+   否则两张卡会渲染成同一个字体，预览就失去意义；
+   主题批量覆盖里只保留首屏、详情、外观大样张、编辑器与启动幕的字标。 */
+html[data-theme="endfield"] .style-choice .choice-logo {
+  color: var(--ef-ink) !important;
+  -webkit-text-fill-color: var(--ef-ink) !important;
+  background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}

@@ -319,25 +319,34 @@ Win7 需要 Legacy `net48` 宿主 + WebView2 109，详见 [`COMPATIBILITY.md`](C
 |---|---|---|---|---|
 | nova（内置） | 2.0.1 | — | gilded | nvLaunch |
 | aurum | 1.0.15 | — | aurum | auLaunch |
-| endfield | 1.0.11 | — | endfield | efLaunch |
-| zerohour | 1.0.14 | scanline / bracket | zerohour | zhLaunch |
-| codex | 1.7.7 | starfield / plate / rule / plates-off | codex | cxIris |
-| broadcast | 1.4.8 | film / plate / rule / plates-off | broadcast | bcSweep |
-| summer | 1.8.9 | photo / plate / rule / plates-off / scrim=none | draft | suShutter |
-| riso | 1.4.7 | riso / plate / rule / plates-off | riso | rsRoll |
-| riot | 1.5.9 | paper / ink / plate / rule / plates-off | vinyl | rtDrop |
-| grimoire | 1.5.19 | —（features 全部 none） | unseal | grLay |
-| mnemo | 1.1.9 | map / emboss / folder | mnemo | mnUnfold |
+| endfield | 1.0.28 | — | endfield | efLaunch |
+| zerohour | 1.0.24 | scanline / bracket | zerohour | zhLaunch |
+| codex | 1.7.16 | starfield / plate / rule / plates-off | codex | cxIris |
+| broadcast | 1.4.22 | film / plate / rule / plates-off | broadcast | bcSweep |
+| summer | 1.8.21 | photo / plate / rule / plates-off / scrim=none | draft | suShutter |
+| riso | 1.4.19 | riso / plate / rule / plates-off | riso | rsRoll |
+| riot | 1.5.18 | paper / ink / plate / rule / plates-off | vinyl | rtDrop |
+| grimoire | 1.5.20 | —（features 全部 none） | unseal | grLay |
+| mnemo | 1.1.22 | map / emboss / folder | mnemo | mnUnfold |
 | dusk | 2.0.19 | —（自带版式，不用 theme-kit） | dusk | dlDusk |
 | steam | 2.0.10 | —（自带版式，不用 theme-kit） | steam | stMax |
 | nightflight | 1.0.11 | —（自带版式，不用 theme-kit） | nightflight | nfLaunch |
 
 > 2026-12-05：grimoire 升到 1.5.19「旧纸横卡片」——features 全部 none，开场改 `unseal`（档案启封），进游戏关键帧改 `grLay`（落纸）；封面按 §13 概念板重做。
 > 2026-12-05：dusk 升到 2.0.19——首页委托卡还原到 2.0.18 原版，并去掉纸面内侧那圈 5px 米白描边。
+> 2026-12-05（1.22.2）：**外观语言的两张样张卡，字标字体交回用户选的那一套**。
+> 主题原先在 `:is(.hero-logo, .detail-logo, .appearance-logo, **.choice-logo**, .editor-logo)`
+> 里连 `--logo-font` / `--logo-weight` / `--logo-track` 一起覆盖，结果「跟随封面」和
+> 「GUGUOVA 默认」渲染成同一个字体，和卡下写的「主题会覆盖颜色」以及下方方案读数自相矛盾。
+> 现在主题**只接管颜色**（`.style-choice .choice-logo` 一条，color / text-fill / 清背景与阴影），
+> 字体回到 `.type-*` 配方。改了 9 个主题：broadcast / codex / endfield / grimoire / mnemo /
+> riot / riso / summer / zerohour（aurum / dusk / nightflight / steam 本来就没把它拉进批量覆盖）。
+> 另：grimoire 的 `.type-recipe-spec`（「思源黑体 · Bold · …」那行）被误放进等宽列表，
+> 和同一行注释「技术字段用等宽，其余标签统一思源黑体」冲突，已摘出。
 > **版本号口径**：`theme.json` 的 version 按发版节奏递增（相对仓库基线 +0.0.1）。`themes/<id>/DESIGN.md` 里出现的
 > 5.2.x / 3.0.x 是**设计轮次编号**，不是 theme.json 的 version，两者不要对照。
 
-静态资源版本：`src/index.html` 的 `?v=1.22.1`。应用版本：**1.22.1**。主题版本：dusk / steam **2.0.19**，nightflight **1.0.11**，zerohour **1.0.15**，summer **1.8.12**。
+静态资源版本：`src/index.html` 的 `?v=1.22.2`。应用版本：**1.22.2**。主题版本：dusk / steam **2.0.19**，nightflight **1.0.11**，zerohour **1.0.24**，summer **1.8.21**。
 
 ---
 
