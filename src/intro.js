@@ -319,6 +319,79 @@
      RISO 与 SUMMER 原先共用 ink，开屏长得一样。这里给 SUMMER 一个有
      独立结构的开窗：青绿顶带 → 地平线光带横向拉开 → 三行字各自落在
      自己的白色底板上（正是参考图的语言），没有星盘也没有百分比表。 */
+  /* ---------- TERMINAL · 登记终端（GRIMOIRE 3.0） ----------
+     没有纸张、没有火漆、没有印章。开场是一次「档案终端接入」：
+     细线扫描环转定，编号与真实档号逐位落定，状态由「正在登记」
+     翻成「已登记」。与 DUSK 的拆信封、旧 GRIMOIRE 的盖章归档
+     在结构上完全不同。 */
+  register('terminal', {
+    label: '登记终端',
+    duration: 2400,
+    hint: '点击或按任意键跳过',
+    setup(overlay) {
+      overlay.classList.add('intro-terminal');
+      const stage = ensureIntroStage(overlay, 'intro-tm', `
+        <div class="intro-tm-hud" aria-hidden="true">
+          <span class="intro-tm-ring"></span>
+          <span class="intro-tm-scan"></span>
+          <span class="intro-tm-corner tl"></span>
+          <span class="intro-tm-corner tr"></span>
+          <span class="intro-tm-corner bl"></span>
+          <span class="intro-tm-corner br"></span>
+        </div>
+        <div class="intro-tm-compose">
+          <span class="intro-tm-kicker">// YORHA REGISTRY · ACCESS</span>
+          <div class="intro-tm-no">No.<b data-tm="games">--</b></div>
+          <div class="intro-tm-title">冒险者档案</div>
+          <div class="intro-tm-field">
+            <span data-tm="date">----.--.--</span><i>·</i>
+            <span data-tm="time">--:--</span><i>·</i>
+            <span data-tm="state">正在登记</span>
+          </div>
+        </div>`);
+      const data = introData();
+      const reduce = !!(window.NovaMotion && window.NovaMotion.reduce);
+      const write = (key, value) => {
+        const node = stage.querySelector(`[data-tm="${key}"]`);
+        if (!node) return;
+        if (reduce) node.textContent = value;
+        else scramble(node, value, 500);
+      };
+      write('date', data.date);
+      write('time', data.time);
+      write('games', data.games);
+      const state = stage.querySelector('[data-tm="state"]');
+      const settle = () => {
+        stage.classList.add('is-locked');
+        if (state) state.textContent = '已登记';
+      };
+      if (reduce) settle();
+      else setTimeout(settle, 1400);
+    }
+  });
+
+  /* ---------- UNSEAL · 启封（GRIMOIRE 5.2） ----------
+     开场就是首页那张横卡片的封面页：同一张撕边旧纸落到桌面上，
+     墨字三行依次显现——抬头、档名、一句话。
+     没有档案夹、照片、印章、打字机；节奏全写在 intro.css 的关键帧里。 */
+  register('unseal', {
+    label: '档案启封',
+    duration: 2300,
+    hint: '点击或按任意键跳过',
+    setup(overlay) {
+      overlay.classList.add('intro-unseal');
+      ensureIntroStage(overlay, 'intro-ar', `
+        <div class="intro-ar-card">
+          <div class="intro-ar-sheet">
+            <span class="intro-ar-kicker">ADVENTURER REGISTRY</span>
+            <span class="intro-ar-title">冒险者档案</span>
+            <i class="intro-ar-rule" aria-hidden="true"></i>
+            <span class="intro-ar-sub">每一次游玩，都记成一页档案。</span>
+          </div>
+        </div>`);
+    }
+  });
+
   register('sun', {
     label: '开窗',
     duration: 2200,
@@ -999,7 +1072,7 @@
     return node;
   }
 
-  const STAGE_SELECTOR = '.intro-gs, .intro-mn, .intro-dk, .intro-dk2, .intro-st, .intro-st2, .intro-nf, .intro-zh, .intro-zh2, .intro-ef, .intro-ef2, .intro-su, .intro-vn, .intro-bc, .intro-dr, .intro-nv, .intro-au, .intro-cx, .intro-rs';
+  const STAGE_SELECTOR = '.intro-gs, .intro-mn, .intro-dk, .intro-dk2, .intro-st, .intro-st2, .intro-nf, .intro-zh, .intro-zh2, .intro-ef, .intro-ef2, .intro-su, .intro-vn, .intro-bc, .intro-dr, .intro-nv, .intro-au, .intro-cx, .intro-rs, .intro-tm, .intro-ar';
 
   function isPlaying() { return state.playing; }
 
@@ -1102,7 +1175,8 @@
         'is-done', 'intro-nova', 'intro-aurum-v2', 'intro-codex-v2', 'intro-riso',
         'intro-aurum', 'intro-mnemo', 'intro-endfield', 'intro-zerohour',
         'intro-seal', 'intro-sun', 'intro-codex', 'intro-vinyl', 'intro-draft',
-        'intro-broadcast', 'intro-dusk', 'intro-steam', 'intro-nightflight'
+        'intro-broadcast', 'intro-dusk', 'intro-steam', 'intro-nightflight',
+        'intro-terminal', 'intro-unseal'
       );
     }
 

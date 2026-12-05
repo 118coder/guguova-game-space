@@ -27,7 +27,8 @@
   'use strict';
 
   const root = document.documentElement;
-  const NUMERIC = ['--nova-index', '--nova-hours', '--nova-minutes', '--nova-launches', '--nova-days'];
+  const NUMERIC = ['--nova-index', '--nova-hours', '--nova-minutes', '--nova-launches', '--nova-days',
+    '--nova-hours-text', '--nova-minutes-text', '--nova-launches-text', '--nova-days-text'];
 
   const quoted = (value) => `"${String(value).replace(/["\\]/g, '')}"`;
   const pad2 = (value) => String(value).padStart(2, '0');
@@ -65,6 +66,13 @@
     root.style.setProperty('--nova-minutes', String(Math.round(seconds / 60)));
     root.style.setProperty('--nova-launches', String(launches));
     root.style.setProperty('--nova-days', days === null ? '' : String(days));
+
+    // 同一组数字的「可打印」副本。CSS `content` 只吃字符串，数字记号会让
+    // 整条声明在计算值阶段失效（伪元素直接不出现），所以需要带引号的版本。
+    root.style.setProperty('--nova-hours-text', quoted(round1(seconds / 3600)));
+    root.style.setProperty('--nova-minutes-text', quoted(String(Math.round(seconds / 60))));
+    root.style.setProperty('--nova-launches-text', quoted(String(launches)));
+    root.style.setProperty('--nova-days-text', days === null ? quoted('') : quoted(String(days)));
 
     const state = !game.exists ? 'missing' : (seconds > 0 || launches > 0) ? 'played' : 'new';
     root.style.setProperty('--nova-state', quoted(state));

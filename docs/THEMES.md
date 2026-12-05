@@ -377,6 +377,13 @@ zip -r my-theme.zip my-theme/
 - **底部**：贯穿全宽的 command strip，写材质、色值、字体、切角或规则等 token。
 - **统一的是骨架**：眉标、左字标、右样张、底部条的位置固定；颜色、字体、纹理、图形由主题决定。
 - **禁止**：应用截图、游戏官方素材、模板占位（ACME / 示例）、编造的编号或数据。
+- **右栏最容易犯的错**：把「首页那张卡片」原样搬进来，连**按钮**（继续游戏 / 游戏详情 / 缩放设置）、
+  「已游玩 128 小时」「STEAM」这类条目数据一起搬。那已经不是样张，是界面截图 + 编造数据。
+  右栏只放**材质与图形**：纸、蜡、刻线、花纹带、色标；要写文字就写真实 token 或真实序号。
+- **第一原则：封面上每个视觉元素都要能在主题里找到出处。**
+  主题里没有火漆，就别画火漆；主题里没有那块酒红色块，就别加色块；主题里没有第二张小纸片，
+  就别摆「纸样」。概念板是**展示主题特色**，不是设计一套更好看的、主题自己没实现的东西。
+  拿不准就问一句，或者去 `themes/<id>/theme.css` 顶部那段注释里核对（那里通常写着这一版的真实构成）。
 
 三张预览在主题卡片里的实际效果：
 
@@ -393,7 +400,7 @@ zip -r my-theme.zip my-theme/
 | ZERO HOUR | Bebas `ZERO` 实心 + `HOUR` 空心 + 零点街区青柠胶囊 | 深色 command 面板 + 青柠读数 + 品红稀有度条 | `LIME · HAZARD · MAGENTA RARITY` |
 | MNEMO | Bebas `MNEMO` 实心 + 空心 `MYSTERY BUREAU` + 神秘管理局梅红牌 | 雾紫档案地图 + 靛紫环 + 梅红节点 + 琥珀路径 | `MIST HUD · INDIGO LINE · PLUM NODE · AMBER ROUTE` |
 | RIOT | Bebas `RIOT` + 舞台残响朱红块 | 黑胶 + 朱红手绘弧线 + 黑白胶带 | `PAPER · CRIMSON · VINYL` |
-| GRIMOIRE | Cormorant `GRIMOIRE` + 冒险者档案酒红横幅 | 羊皮纸角色卡 + 双线金框 + 菱形 | `PARCHMENT · OXBLOOD · GOLD` |
+| GRIMOIRE | 「冒险者 / 档案」竖排大字 + `ADVENTURER REGISTRY` + 四色值 | 同一张撕边旧纸横卡片 + 左缘花纹带 + 钟表刻线 + 「已登记」贴纸 | `DESK · PAPER · INK · GOLD` |
 | RISO | Cormorant `RISO` + 电波海报酸黄块 | 蓝黄海报 + 网点 + 几何碎片 | `BLUE · ACID YELLOW · HALFTONE` |
 | SUMMER | Bebas `SUMMER` + 夏日轻程天蓝标 | 照片框 + 酸柠胶带 + 细线框 | `SKY · LIME TAPE · WIREFRAME` |
 | BROADCAST | Cormorant `BROADCAST` + 深夜广播 ON AIR | 黑胶 + 虚线路由 + 幽灵字 | `GRAY · VINYL · DOTTED ROUTE` |
@@ -492,14 +499,19 @@ ZERO HOUR 与 MNEMO 在 1.2.3 做了一次主界面与色相修订。
 
 ### 14.6 冒险者档案 · GRIMOIRE（`themes/grimoire/`）
 
-- **变体**：羊皮纸 / 酒红 / 鎏金 / 双线金框 / 菱形刻度 / 衬线标题。
-- **主界面**：羊皮纸档案主视觉 + 双层金线 + 菱形角标；标题用 Cormorant/宋体衬线，
-  主按钮酒红 + 金线内框；meta 分隔是菱形。
-- **组件**：库/外观是羊皮纸页，卡片金线；详情/外观/编辑器的铭牌改为羊皮纸内嵌卡；
-  右键菜单羊皮纸 + 酒红悬停；表单 `select` 羊皮纸底 + 酒红箭头。
-- **签名（1.2.9）**：主视觉用四角金点 + 双线金框；右侧加酒红竖幅；标题旁加圆形蜡封；
-  活动条改为酒红横幅 + 金色文字；所有阅读面板加双层金框；详情/外观铭牌改羊皮纸。
-- **开场**：`"intro": "codex"`（复用星轨秘典的星盘开场）。
+- **版本**：5.2.0 / No.07。
+- **变体**：旧纸横卡片 / 暖炭黑桌面 / 墨字 / 赭红 + 金 / 撕边 / 左缘花纹带 / 钟表刻线 /「已登记」贴纸。
+- **主界面**：左侧一张 `min(880px,66vw)` 的撕边旧纸横卡片，内容单列：`ADVENTURER REGISTRY` 抬头 + 档号、
+  宋体墨字标题 + 点线、简介 / 类型、主按钮排、借阅记录、全屏缩放；右上角「已登记」贴纸。
+  游戏主视觉铺满窗口并压暗去饱和（`saturate(.52) sepia(.14)`）。
+- **字体**：和其它主题统一——思源黑体（正文）/ 思源宋体（标题）/ Cascadia Mono（技术字段）。
+- **组件**：库 / 外观用同一张纸（不撕边），卡片 1px 细墨线；菜单 / 下拉纸底 + 墨字 + 方角；
+  详情 / 对话框 / 编辑器纸 + 1px 细墨线；主按钮深炭缎带 `#3a3428` + 纸色字，右端 9px 缺口、无阴影；
+  次按钮透明底 + 1px 细墨线。
+- **沉稳模式**：封面铺满 + 左下角撕边旧纸底板 + 右下角状态卡 + 底部图标带（见 DESIGN.md §8）。
+- **开场**：`"intro": "unseal"`「档案启封」2.3s——同一张旧纸落下，三行墨字依次显影（抬头 / 档名 / 一句话），中间一截短金线。
+- **进游戏**：`grLay` 落纸——主视觉从 104% 落到原位并显影，620ms，不回弹；沉稳模式不播。
+- **切换**：同一张旧纸从上方落下盖住窗口（440ms）→ 停住换样式 → 再提回（400ms）；`curtainMs` 620。
 - **预览**：`assets/preview.jpg`，统一概念板（No.07）。
 
 ### 14.7 电波海报 · RISO（`themes/riso/`）
@@ -649,7 +661,7 @@ ZERO HOUR 与 MNEMO 在 1.2.3 做了一次主界面与色相修订。
 | ZERO HOUR | `scanline` | —（保持白字） | `bracket` |
 | MNEMO | `map` | `emboss` | `folder` |
 | RIOT | `paper` | `ink` | `torn` |
-| GRIMOIRE | `parchment` | `emboss` | `double` |
+| GRIMOIRE | —（全部 none） | — | — |
 | RISO | `riso` | `misreg` | `shard` |
 | SUMMER | `photo` | `letterpress` | `photo` |
 | BROADCAST | `film` | `letterpress` | `hairline` |

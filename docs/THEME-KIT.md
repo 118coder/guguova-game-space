@@ -62,21 +62,25 @@ html[data-theme="summer"] {
 
 | 变量 | 示例 | 用途 |
 |---|---|---|
-| `--nova-hero` | `url("https://nova.media/.../hero.jpg")` | 把当前游戏主视觉放进肖像卡 / 印版照片 |
+| `--nova-hero` | `url("https://nova.media/.../hero.jpg")` | 把当前游戏主视觉放进主视觉板（铺满窗口 / 肖像窗 / 印版照片） |
+| `--nova-hero-position` | `"50% 26%"` | 主视觉在板里的位置（外观页「编辑取景」发布） |
+| `--nova-hero-size` | `"cover"`，放大时是 `"auto 150%"` | 主视觉尺寸；自绘主视觉的主题必须消费它，否则放大对首页不生效（规范 §5.4.1） |
 | `--nova-record` | `"No.03 / 06"` | 档号 |
 | `--nova-hours` | `"12.4"` | 累计小时 |
 | `--nova-state` | `"new" / "played" / "missing"` | 状态 |
 
-示例（GRIMOIRE 的肖像卡）：
+示例（GRIMOIRE 5.2：主视觉铺满整个窗口，压在内容下面）：
 
 ```css
-html[data-theme="grimoire"] .hero-inner::after {
-  content: var(--nova-record, "");
+html[data-theme="grimoire"] .scene,
+html[data-theme="grimoire"] .scene.is-active {
   background-image:
-    linear-gradient(rgba(20,13,7,0) 52%, rgba(20,13,7,.78) 100%),
-    var(--nova-hero, none);
-  background-size: auto, cover;
-  background-position: center, 50% 26%;
+    linear-gradient(180deg, rgba(18, 18, 14, .84) 0%, rgba(20, 19, 15, .68) 34%, rgba(16, 15, 12, .86) 72%, rgba(10, 10, 8, .94) 100%),
+    var(--nova-hero, none),
+    radial-gradient(70% 62% at 20% 42%, rgba(203, 192, 167, .08), transparent 62%),
+    linear-gradient(180deg, #14140f 0%, #1b1a14 50%, #101009 100%);
+  background-size: 100% 100%, var(--nova-hero-size, cover), 100% 100%, 100% 100%;
+  background-position: center, var(--nova-hero-position, 50% 50%), center, center;
 }
 ```
 

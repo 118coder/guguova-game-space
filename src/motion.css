@@ -1009,70 +1009,163 @@ html.reduce-motion .scene-stack { transform: none !important; }
 .theme-curtain[data-variant="riot"].is-reveal .tc-top { transform: translateX(-101%); transition: transform .36s cubic-bezier(.7, 0, .2, 1); }
 .theme-curtain[data-variant="riot"].is-reveal .tc-bottom { transform: translateX(101%); transition: transform .36s cubic-bezier(.7, 0, .2, 1); }
 
-/* GRIMOIRE · a parchment page rises with a wax seal */
-.theme-curtain[data-variant="grimoire"] { --tc-bg: #f1e4c6; --tc-fg: #2a1b12; }
+/* ============================================================
+   GRIMOIRE 5.2 · curtain = 同一张纸
+   ------------------------------------------------------------
+   切换外观时，一张和首页卡片相同的旧纸从上方落下来盖住窗口，
+   样式换好后再提回去。纸面只有居中的三行墨字：抬头、主题名、提示。
+   纸比窗口高 14px：盖住时撕边停在窗口外，底边不会漏出换样式的那一帧。
+   素材值照抄 theme.css「5.2 · 首页：横卡片」里的 --t-paper-*：盖住时主题令牌还没切过来，
+   这里引用不到，也不能引用。
+   ============================================================ */
+
+.theme-curtain[data-variant="grimoire"] {
+  --tc-bg: #cdc2ae;
+  --tc-fg: #2b261a;
+  --tc-accent: #b3924c;
+  --tc-accent-2: #7a2230;
+  --tc-grain: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='140'%20height='140'%3E%20%3Cfilter%20id='n'%20x='0'%20y='0'%20width='100%'%20height='100%'%3E%20%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.9'%20numOctaves='2'%20stitchTiles='stitch'%20seed='7'/%3E%20%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%20%3C/filter%3E%20%3Crect%20width='140'%20height='140'%20filter='url(%23n)'%20opacity='.3'/%3E%20%3C/svg%3E");
+  --tc-mottle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='480'%3E%20%3Cfilter%20id='m'%20x='0'%20y='0'%20width='100%'%20height='100%'%3E%20%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.011'%20numOctaves='3'%20stitchTiles='stitch'%20seed='11'/%3E%20%3CfeColorMatrix%20type='saturate'%20values='0'/%3E%20%3C/filter%3E%20%3Crect%20width='480'%20height='480'%20filter='url(%23m)'%20opacity='.18'/%3E%20%3C/svg%3E");
+  --tc-band: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='20'%20height='32'%20viewBox='0%200%2020%2032'%3E%20%3Cg%20fill='none'%20stroke='%235a4e38'%20stroke-width='.7'%20stroke-linecap='round'%3E%20%3Cpath%20d='M.6%200v32M19.4%200v32'%20stroke-opacity='.45'/%3E%20%3Cpath%20d='M10%200C4%202.7%204%205.3%2010%208C16%2010.7%2016%2013.3%2010%2016C4%2018.7%204%2021.3%2010%2024C16%2026.7%2016%2029.3%2010%2032'%20stroke-opacity='.8'/%3E%20%3Cpath%20d='M10%200C16%202.7%2016%205.3%2010%208C4%2010.7%204%2013.3%2010%2016C16%2018.7%2016%2021.3%2010%2024C4%2026.7%204%2029.3%2010%2032'%20stroke-opacity='.8'/%3E%20%3C/g%3E%20%3Cg%20fill='%235a4e38'%20fill-opacity='.55'%3E%20%3Ccircle%20cx='10'%20cy='2'%20r='.9'/%3E%3Ccircle%20cx='10'%20cy='10'%20r='.9'/%3E%20%3Ccircle%20cx='10'%20cy='18'%20r='.9'/%3E%3Ccircle%20cx='10'%20cy='26'%20r='.9'/%3E%20%3C/g%3E%20%3C/svg%3E");
+  --tc-etch: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20400%20400'%3E%20%3Cg%20fill='none'%20stroke='%235a4e38'%20stroke-width='1'%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='190'%20stroke-opacity='.13'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='178'%20stroke-opacity='.09'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='150'%20stroke-opacity='.15'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='128'%20stroke-opacity='.1'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='96'%20stroke-opacity='.11'%20stroke-dasharray='1%208'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='58'%20stroke-opacity='.1'/%3E%20%3Ccircle%20cx='200'%20cy='200'%20r='22'%20stroke-opacity='.15'/%3E%20%3Cpath%20d='M200%2010v28M200%20362v28M10%20200h28M362%20200h28'%20stroke-opacity='.2'/%3E%20%3Cpath%20d='M295%2047l-14%2024M119%20329l-14%2024M353%20295l-24-14M71%20119l-24-14M353%20105l-24%2014M71%20281l-24%2014M295%20353l-14-24M119%2071l-14%2024'%20stroke-opacity='.15'/%3E%20%3Cpath%20d='M200%20200V96M200%20200l62%2044'%20stroke-opacity='.22'/%3E%20%3C/g%3E%20%3C/svg%3E");
+}
+
 .theme-curtain[data-variant="grimoire"] .tc-half {
-  inset: 0; width: 100%; height: 100%;
-  clip-path: none;
-  transform: translateY(101%);
-  background:
-    repeating-linear-gradient(90deg, rgba(176, 138, 62, .05) 0 1px, transparent 1px 7px),
-    radial-gradient(circle at 50% 42%, #f8eed6 0 24%, #e8d8b6 68%, #cbb184 100%);
+  inset: 0;
+  width: 100%;
+  height: calc(100% + 14px);
+  border-radius: 0;
+  background-color: #cdc2ae;
+  background-image:
+    var(--tc-grain),
+    var(--tc-mottle),
+    linear-gradient(168deg, #d9d0c0 0%, #cdc2ae 54%, #c1b6a2 100%);
+  background-repeat: repeat, repeat, no-repeat;
+  background-size: 140px 140px, 480px 480px, 100% 100%;
+  box-shadow: inset 0 0 140px rgba(60, 48, 28, .22);
+  transform: translateY(-101%);
+  transition: transform .44s cubic-bezier(.22, .78, .24, 1);
+  will-change: transform;
 }
+.theme-curtain[data-variant="grimoire"] .tc-bottom { display: none; }
+/* 下沿撕边：深 2–9px，落在窗口底边之外 */
 .theme-curtain[data-variant="grimoire"] .tc-top {
-  box-shadow: inset 0 0 0 1px rgba(176, 138, 62, .35);
-}
-.theme-curtain[data-variant="grimoire"] .tc-bottom {
-  inset: auto 0 0 0;
-  width: 100%; height: 14%;
-  transform: translateY(101%);
-  background: #7a1f2b;
-  box-shadow: inset 0 2px 0 #b08a3e;
-}
-.theme-curtain[data-variant="grimoire"] .tc-rule { background: #b08a3e; height: 2px; }
-.theme-curtain[data-variant="grimoire"] .tc-label::before {
-  content: '';
-  width: 46px; height: 46px;
-  margin-bottom: 10px;
-  border-radius: 50%;
-  border: 2px solid #b08a3e;
-  background: radial-gradient(circle at 36% 30%, #a33240, #7a1f2b 62%, #5c1620);
-  box-shadow: inset 0 0 0 5px rgba(240, 228, 204, .14);
-  opacity: 0;
-  transform: scale(.7);
-}
-.theme-curtain[data-variant="grimoire"] .tc-label b {
-  background: #7a1f2b;
-  color: #f4e6c8;
-  box-shadow: 4px 4px 0 rgba(176, 138, 62, .55);
-  font-family: "思源宋体", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
-  letter-spacing: .14em;
-}
-.theme-curtain[data-variant="grimoire"] .tc-kicker,
-.theme-curtain[data-variant="grimoire"] .tc-sub { color: #7a1f2b; }
-.theme-curtain[data-variant="grimoire"] .tc-sub {
-  padding: 2px 9px;
-  background: #f1e4c6;
-  border: 1px solid rgba(122, 31, 43, .35);
+  z-index: 1;
+  clip-path: polygon(
+    0% 0%, 100% 0%,
+    100% calc(100% - 5.7px), 99.17% calc(100% - 7.0px), 98.33% calc(100% - 2.9px), 97.50% calc(100% - 2.8px),
+    96.67% calc(100% - 4.4px), 95.83% calc(100% - 6.3px), 95.00% calc(100% - 6.6px), 94.17% calc(100% - 7.5px),
+    93.33% calc(100% - 5.4px), 92.50% calc(100% - 4.0px), 91.67% calc(100% - 4.8px), 90.83% calc(100% - 7.4px),
+    90.00% calc(100% - 8.2px), 89.17% calc(100% - 7.6px), 88.33% calc(100% - 6.9px), 87.50% calc(100% - 5.2px),
+    86.67% calc(100% - 2.4px), 85.83% calc(100% - 4.0px), 85.00% calc(100% - 6.6px), 84.17% calc(100% - 8.7px),
+    83.33% calc(100% - 7.7px), 82.50% calc(100% - 6.9px), 81.67% calc(100% - 8.7px), 80.83% calc(100% - 8.8px),
+    80.00% calc(100% - 6.8px), 79.17% calc(100% - 4.0px), 78.33% calc(100% - 6.0px), 77.50% calc(100% - 7.4px),
+    76.67% calc(100% - 5.1px), 75.83% calc(100% - 2.5px), 75.00% calc(100% - 8.7px), 74.17% calc(100% - 7.0px),
+    73.33% calc(100% - 6.3px), 72.50% calc(100% - 6.7px), 71.67% calc(100% - 6.7px), 70.83% calc(100% - 4.4px),
+    70.00% calc(100% - 7.3px), 69.17% calc(100% - 7.0px), 68.33% calc(100% - 9.0px), 67.50% calc(100% - 8.1px),
+    66.67% calc(100% - 8.3px), 65.83% calc(100% - 2.8px), 65.00% calc(100% - 6.9px), 64.17% calc(100% - 3.6px),
+    63.33% calc(100% - 8.2px), 62.50% calc(100% - 8.8px), 61.67% calc(100% - 6.4px), 60.83% calc(100% - 2.0px),
+    60.00% calc(100% - 3.3px), 59.17% calc(100% - 8.2px), 58.33% calc(100% - 5.7px), 57.50% calc(100% - 5.4px),
+    56.67% calc(100% - 2.4px), 55.83% calc(100% - 3.4px), 55.00% calc(100% - 6.3px), 54.17% calc(100% - 8.7px),
+    53.33% calc(100% - 4.2px), 52.50% calc(100% - 3.0px), 51.67% calc(100% - 6.7px), 50.83% calc(100% - 3.2px),
+    50.00% calc(100% - 3.1px), 49.17% calc(100% - 7.7px), 48.33% calc(100% - 2.4px), 47.50% calc(100% - 3.1px),
+    46.67% calc(100% - 5.3px), 45.83% calc(100% - 5.9px), 45.00% calc(100% - 8.0px), 44.17% calc(100% - 3.9px),
+    43.33% calc(100% - 4.0px), 42.50% calc(100% - 9.0px), 41.67% calc(100% - 5.8px), 40.83% calc(100% - 6.3px),
+    40.00% calc(100% - 4.6px), 39.17% calc(100% - 3.4px), 38.33% calc(100% - 8.2px), 37.50% calc(100% - 5.7px),
+    36.67% calc(100% - 8.9px), 35.83% calc(100% - 6.9px), 35.00% calc(100% - 5.9px), 34.17% calc(100% - 4.1px),
+    33.33% calc(100% - 4.0px), 32.50% calc(100% - 4.1px), 31.67% calc(100% - 6.1px), 30.83% calc(100% - 2.1px),
+    30.00% calc(100% - 6.5px), 29.17% calc(100% - 8.2px), 28.33% calc(100% - 8.1px), 27.50% calc(100% - 4.8px),
+    26.67% calc(100% - 2.9px), 25.83% calc(100% - 5.9px), 25.00% calc(100% - 3.1px), 24.17% calc(100% - 6.4px),
+    23.33% calc(100% - 3.7px), 22.50% calc(100% - 5.6px), 21.67% calc(100% - 8.6px), 20.83% calc(100% - 6.9px),
+    20.00% calc(100% - 8.5px), 19.17% calc(100% - 6.4px), 18.33% calc(100% - 3.6px), 17.50% calc(100% - 8.5px),
+    16.67% calc(100% - 6.5px), 15.83% calc(100% - 3.9px), 15.00% calc(100% - 4.8px), 14.17% calc(100% - 2.9px),
+    13.33% calc(100% - 7.0px), 12.50% calc(100% - 7.4px), 11.67% calc(100% - 6.5px), 10.83% calc(100% - 6.6px),
+    10.00% calc(100% - 2.9px), 9.17% calc(100% - 2.5px), 8.33% calc(100% - 2.1px), 7.50% calc(100% - 4.0px),
+    6.67% calc(100% - 2.0px), 5.83% calc(100% - 6.2px), 5.00% calc(100% - 5.8px), 4.17% calc(100% - 4.2px),
+    3.33% calc(100% - 5.1px), 2.50% calc(100% - 8.0px), 1.67% calc(100% - 8.9px), 0.83% calc(100% - 7.0px),
+    0.00% calc(100% - 4.5px)
+  );
 }
 .theme-curtain[data-variant="grimoire"].is-cover .tc-half {
   transform: translateY(0);
-  transition: transform .5s cubic-bezier(.16, 1, .3, 1);
+  transition: transform .44s cubic-bezier(.22, .78, .24, 1);
 }
-.theme-curtain[data-variant="grimoire"].is-cover .tc-label::before {
-  opacity: 1;
-  transform: scale(1);
-  transition: transform .35s cubic-bezier(.2, 1.4, .4, 1) .38s, opacity .2s .38s;
-}
-.theme-curtain[data-variant="grimoire"].is-reveal .tc-bottom {
-  transform: translateY(101%);
-  transition: transform .36s cubic-bezier(.7, 0, .2, 1);
-}
-.theme-curtain[data-variant="grimoire"].is-reveal .tc-top {
+.theme-curtain[data-variant="grimoire"].is-reveal .tc-half {
   transform: translateY(-101%);
-  transition: transform .42s cubic-bezier(.7, 0, .2, 1) .04s;
+  transition: transform .4s cubic-bezier(.6, 0, .3, 1);
 }
-.theme-curtain[data-variant="grimoire"].is-reveal .tc-rule { opacity: 0; }
+.theme-curtain[data-variant="grimoire"].is-reveal .tc-top { transition-delay: 0s; }
+
+/* 左缘花纹带 + 一枚极淡的钟表刻线（靠右，探出窗口） */
+.theme-curtain[data-variant="grimoire"] .tc-top::before,
+.theme-curtain[data-variant="grimoire"] .tc-top::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.theme-curtain[data-variant="grimoire"] .tc-top::before {
+  top: 0;
+  bottom: 0;
+  left: 26px;
+  width: 20px;
+  background: var(--tc-band) 0 0 / 20px 32px repeat-y;
+}
+.theme-curtain[data-variant="grimoire"] .tc-top::after {
+  top: 50%;
+  right: -60px;
+  /* 刻线跟着窗口宽度收：960 宽时不压到居中的字 */
+  width: min(460px, 44vw);
+  height: min(460px, 44vw);
+  margin-top: min(-230px, -22vw);
+  background: var(--tc-etch) center / contain no-repeat;
+}
+
+/* 中缝的彩条不要：这张纸上只有墨字 */
+.theme-curtain[data-variant="grimoire"] .tc-rule { display: none; }
+
+.theme-curtain[data-variant="grimoire"] .tc-label {
+  gap: 10px;
+  padding: 0;
+  color: var(--tc-fg);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-align: center;
+}
+.theme-curtain[data-variant="grimoire"] .tc-label b {
+  background: none;
+  color: var(--tc-fg);
+  box-shadow: none;
+  font-family: "思源宋体 Medium", "Source Han Serif SC Medium", "Noto Serif SC Medium", "思源宋体", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  font-weight: 500;
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: .24em;
+  text-indent: .24em;
+}
+.theme-curtain[data-variant="grimoire"] .tc-kicker,
+.theme-curtain[data-variant="grimoire"] .tc-sub {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: "思源黑体 CN Medium", "Source Han Sans CN Medium", "Noto Sans SC Medium", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  /* 13px：下面那行是中文（「正在切换外观」），规范 §4 要求中文 UI 不小于 13px */
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: var(--tc-fg);
+}
+/* 抬头用赭红：#7a2230 压在 #cdc2ae 上约 5.7:1 */
+.theme-curtain[data-variant="grimoire"] .tc-kicker {
+  color: #7a2230;
+  letter-spacing: .34em;
+  text-indent: .34em;
+}
+
+html.reduce-motion .theme-curtain[data-variant="grimoire"] .tc-half {
+  transition: none !important;
+  animation: none !important;
+}
 
 /* MNEMO · memory bands track vertically with a violet ghost */
 .theme-curtain[data-variant="mnemo"] { --tc-bg: #241f33; --tc-fg: #f0edf6; }

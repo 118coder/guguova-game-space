@@ -112,7 +112,7 @@ theme-fx → fx-layers → theme-kit → polish → intro → compat → setting
 | summer | `#1a9bd7` | `#0f5f80` | 蓝压纸会掉到 3:1，压深 |
 | riso | `#2f3fd4` | `#2b2fa8` | 蓝压纸压深 |
 | riot | `#cf0017` | `#b00014` | 朱红压纸压深（原 `#e2001a` 为 4.4:1） |
-| grimoire | `#7a1f2b` | `#7a1f2b` | 酒红在羊皮纸上可靠 |
+| grimoire | `#7a2230` | `#2b261a` | 纸上的强调字一律用墨；赭红 `#7a2230` 压旧纸约 5.7:1，只用在幕布抬头这类 ≥12px 的地方 |
 | mnemo | `#5b4a8c` | `#5b4a8c` | 靛紫在白纸上 7:1 |
 | dusk | `#c87a52` | `#a9503a` | 陶土压纸压深 |
 | steam | `#1a9fff` | `#1a9fff` | 蓝在炭黑上 5.5:1 |
@@ -206,7 +206,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 | summer | `#ffffff` | `#101820` | 墨 1px / 0 | 酸柠底 + 墨字 + 墨左轨 |
 | riso | `#faf8ef` | `#101014` | 蓝 2px / 0 | 酸黄底 + 墨字 + 蓝左轨 |
 | riot | `#faf6ed` | `#111111` | 墨 2px / 0 | 黑底米白字 + 红左轨 |
-| grimoire | `#f1e4c6` | `#2a1b12` | 金 1px / 2px | 深羊皮纸底 + 酒红左轨 |
+| grimoire | 旧纸 `#cdc2ae`（带纸纹） | `#2b261a` | 墨线 1px / 0 | 墨 12% 底 + 暖炭左轨 2px |
 | mnemo | `#fbf9fd` | `#241f33` | 靛紫 1px / 2px | 淡紫底 + 梅红左轨 |
 | dusk | `#f7edd8` | `#30251a` | 金 1px / 2px | 纸-2 底 + 陶土左轨 |
 | steam | 炭黑渐变 | `#f3f4f6` | `#30333b` / 3px | 面板-3 底 + 蓝左轨 |
@@ -246,7 +246,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 | summer | `#ffffff` | 宋体 700 | 0 | 黑底白字；次按钮酸柠黑字 | 4px 黑/酸柠/青蓝顶带 |
 | riso | `#faf8ef` | 宋体 700 | 0 | 酸黄 + 墨边 + 蓝硬影 | 3px 蓝顶线 + 2px 蓝框 |
 | riot | `#faf6ed` | 黑体 800 | 0 | 黑底米白字 + 红硬影 | 3px 红顶线 + 2px 黑框 |
-| grimoire | 羊皮纸 | 宋体 600 | 2px | 酒红 + 羊皮纸字 + 金内线 | 2px 金顶线 |
+| grimoire | 旧纸（带纸纹） | 宋体 500，字距 .03em | 0 | 深炭 `#3a3428` + 纸色字 | 2px 金顶线 |
 | mnemo | `#fbf9fd` | 黑体 700 | 2px | 梅红 + 白字 | 3px 靛紫顶线 |
 | dusk | 羊皮纸 | 宋体 600 | 2px | 陶土渐变 + 纸色字 + 金内线 | 2px 金顶线 |
 | steam | 炭黑渐变 | 黑体 700 | 3px | 大屏蓝渐变 + 深字 + 内高光 | 2px 蓝顶线 |
@@ -255,8 +255,10 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 **行状态**：
 
 - 关闭按钮：`--sheet-ink-2`，`opacity: 1`。若主题对 `.icon-btn` 使用了 `!important`
-  （GRIMOIRE / CODEX / SUMMER），必须在 `html[data-theme="<id>"] .engine-shell .icon-btn`
-  上用更高特异性 + `!important` 覆盖；GRIMOIRE 的浅金 X 压羊皮纸就是 1.2:1 的实例。
+  （CODEX / SUMMER），必须在 `html[data-theme="<id>"] .engine-shell .icon-btn`
+  上用更高特异性 + `!important` 覆盖；GRIMOIRE 5.0 的浅金 X 压羊皮纸（1.2:1）就是当时的实例。
+  GRIMOIRE 5.2 的 `theme.css` 里已经没有带 `!important` 的 `.icon-btn` 规则，
+  `interfaces.css` 仍保留这条兜底覆盖。
 - 弹窗内 `<select>` 的列表仍使用 `.nova-select` 表面（主题化），不再回到系统白底。
 
 #### 5.2.1 算法行（当前算法 / 缺少效果）
@@ -281,7 +283,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 | summer | **黑块白字**、酸柠左轨 6px、3px 酸柠硬影 | 1px 虚线墨 |
 | riso | **酸黄实块墨字**、墨 2px 框、蓝左轨 6px、4px 蓝硬影 | 1px 虚线蓝 |
 | riot | **黑块米白字**、黑 2px 框、朱红左轨 6px、4px 红硬影 | 1px 虚线黑 |
-| grimoire | **酒红实块羊皮纸字**、金 1px 框 + 金内线、金左轨 4px、宋体名 | 1px 虚线金 |
+| grimoire | **深炭实块纸色字**、1px 深炭框、纸色左轨 3px、黑体名 600 | 1px 虚线墨 |
 | mnemo | 淡紫底墨字、靛紫 1px 框、梅红左轨 4px | 1px 虚线靛紫 |
 | dusk | 纸-2 底墨字、陶土左轨 4px、金内线、宋体名 | 1px 虚线纸边 |
 | steam | 蓝 20%→炭黑渐变、蓝 1px 框、大屏蓝左轨 4px、3px 圆角 | 1px 虚线 `#30333b` |
@@ -292,7 +294,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 - 当前算法文字用 `--mode-active-name/ink`，**绝不**用 accent 当小字；
 - 缺少效果不加整体透明度，用虚线框 + 删除线 + muted 色；
 - 实色块主题（ENDFIELD/SUMMER/RISO/RIOT/GRIMOIRE/BROADCAST）的当前行文字必须是
-  块面的对比色（酸黄/黑/酒红），并跑一次对比度审计。
+  块面的对比色（酸黄/黑/深炭），并跑一次对比度审计。
 
 ### 5.3 首页「全屏缩放」行 `.hero-scale`
 
@@ -313,7 +315,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 | summer | 纯白墨框 | 0 | 黑左轨 4px + 酸柠硬影 |
 | riso | 纸底蓝框 | 0 | 酸黄左轨 5px + 蓝硬影 |
 | riot | 纸底黑框 | 0 | 朱红左轨 5px + 红硬影 |
-| grimoire | 羊皮纸金线 | 2px | 酒红左轨 3px |
+| grimoire | 直接写在纸上（透明底、无边框） | 0 | 无左轨；方框墨线勾选 |
 | mnemo | 白底紫线 | 0 | 梅红左轨 3px |
 | dusk | 纸色半透金线 | 2px | 陶土左轨 3px |
 | steam | 炭黑 + 蓝色渐变起点 | 3px | 大屏蓝左轨 3px |
@@ -342,7 +344,7 @@ html[data-theme] .field-label em { color: var(--accent-text, currentColor); opac
 | summer | 白纸 + 黑框 + 酸柠硬影 + 三色顶带 | 白底黑框、方角 | 黑块白字 |
 | riso | 纸底蓝框 + 蓝硬影 | 纸底墨框、方角 | 酸黄 + 蓝硬影 |
 | riot | 纸底黑框 + 红硬影 | 纸底黑框、方角 | 黑块米白字 + 红硬影 |
-| grimoire | 羊皮纸金框 + 金内线 | 羊皮纸金框、2px | 酒红 + 羊皮纸字 |
+| grimoire | 旧纸 + 2px 深炭顶线 | 纸底墨线、方角 | 深炭 + 纸色字 |
 | mnemo | 雾紫纸 + 靛紫框 | 白底靛紫框、方角 | 梅红 + 白字 |
 | dusk | 羊皮纸金框 | 纸边墨框、2px | 陶土渐变 + 纸色字 |
 | steam | 炭黑渐变 + 2px 蓝顶线 | 炭黑底蓝框、3px | 大屏蓝渐变 |
@@ -371,8 +373,8 @@ background:
 - `--nova-hero-position`：`x% y%`，由 `heroPosition` 写入；
 - `--nova-hero-size`：缩放 1 时为 `cover`，放大时为 `auto N%`；
 - 取景编辑器的裁剪窗用 `--hero-frame-ratio` 表示主题真实主视觉框比例：
-  默认 `1.7778`（16:9），DUSK `1.6`（16:10），NIGHTFLIGHT `1`（圆形舷窗），
-  GRIMOIRE `.75`（竖版档案卡）；
+  默认 `1.7778`（16:9），DUSK `1.6`（16:10），NIGHTFLIGHT `1`（圆形舷窗）。
+  GRIMOIRE 的主视觉铺满窗口，用默认的 16:9（5.0 的竖版照片框给过 `.75`，已随版式移除）；
 - 缩放到 100% 时移动会改变裁剪，不能在 `object-fit: contain` 的图上调 `object-position`
   （那样看起来“没反应”）；
 - 启动遮罩也用 `applyHeroFraming`，与首页保持一致。
@@ -433,7 +435,7 @@ background:
 | summer | 白纸 + 三色顶带 | 方角墨框 | 墨 4px 左轨 | 黑底白字 |
 | riso | 纸底蓝框 + 蓝硬影 | 方角蓝框 | 蓝 4px 左轨 | 酸黄 + 墨边 + 蓝硬影 |
 | riot | 纸底黑框 + 红硬影 | 方角黑框 | 朱红 4px 左轨 | 黑底米白字 + 红硬影 |
-| grimoire | 羊皮纸 + 金线 | 金 2px | 酒红 3px 左轨 | 酒红 + 羊皮纸字 + 金内线 |
+| grimoire | 旧纸 + 墨线 | 细线 `#a89b83` 1px | 暖炭 2px 左轨 | 深炭 `#3a3428` + 纸色字 |
 | mnemo | 白底紫线 | 靛紫细框 | 梅红 3px 左轨 | 梅红 + 白字 |
 | dusk | 纸色 + 金线 | 墨 2px | 陶土 3px 左轨 | 深陶土渐变 + 纸色字 |
 | steam | 炭黑 + 蓝顶线 | 蓝 3px | 蓝 3px 左轨 | 蓝渐变 + 深字 |
@@ -542,7 +544,7 @@ node tools/audit-hover.js --themes=zerohour,summer --views=home,settings,import,
 | summer | 白纸印版扫入 + 黑/黄块压版 | 470 |
 | riso | 蓝/纸双印版反向错位 | 380 |
 | riot | 朱红褶皱舞台幕布 + 撕胶带缝 | 380 |
-| grimoire | 羊皮纸页上升 + 蜡封落下 | 650 |
+| grimoire | 同一张旧纸从上方落下盖住窗口 → 停住换样式 → 再提回；纸面居中三行墨字 | 620 |
 | mnemo | 纵向记忆条带 + 紫色重影 | 360 |
 | dusk | 拆信封：信纸升起 + 三角封盖折回 + 红绳收紧 | 460 |
 | steam | 游戏 tile 从中心放大到全屏 + 焦点环 | 440 |

@@ -267,7 +267,7 @@ node tools/layout-fit.js --size=1366x768 --themes=<all>         # 行动行与�
 | --- | --- | --- |
 | nova | 玻璃面板 | 顶部冷光 + 状态卡青色脊线 |
 | dusk | 委托信笺 | 横格信纸 + 赭金书脊 + `COMMISSION` 印章条 |
-| grimoire | 魔法书页 | 距边 6px 的金线内框 + 顶部暖光 + `GRIMOIRE` |
+| grimoire | 撕边旧纸横卡片（横向铺开） | 左缘花纹带 + 极淡钟表刻线 + 右上「已登记」贴纸；无金线内框、无印章 |
 | aurum | 金箔铭牌 | 内嵌金线 + 左侧金脊 + `AURUM` |
 | codex | 古籍抄本 | 双金线 + 深色书脊 + `CODEX` |
 | broadcast | 新闻纸 | 顶部 10px 黑色报头 + `LIVE` 白字黑底 |

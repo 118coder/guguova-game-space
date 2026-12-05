@@ -96,6 +96,10 @@ const MEASURE = String.raw`
     const cdp = await connect({ port: host.cdpPort });
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
+    // --window-size is the OS window, and headless=new hands the page a
+    // viewport ~26×93px smaller (1080x600 arrives as 1054x507 — under the
+    // app's own 960x600 floor). Pin the viewport so the row's size is true.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: host.mockScript });
     await cdp.send('Page.navigate', { url: `${host.origin}/src/index.html` });
     for (let i = 0; i < 80; i++) {
