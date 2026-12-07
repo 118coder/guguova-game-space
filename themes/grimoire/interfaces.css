@@ -905,14 +905,16 @@ html[data-theme="grimoire"] .share-card {
   --sc-label-transform: uppercase;
 }
 
-/* 纸面：旧纸 + 细颗粒 + 云斑 */
+/* 纸面：旧纸 + 细颗粒 + 云斑 + 钟表刻线 */
 html[data-theme="grimoire"] .share-card .sc-sheet {
   background:
+    var(--t-paper-etch, none),
     var(--t-paper-grain, none),
     var(--t-paper-mottle, none),
     var(--t-paper-gradient, linear-gradient(168deg, #d9d0c0, #cdc2ae));
-  background-repeat: repeat, repeat, no-repeat;
-  background-size: 140px 140px, 480px 480px, 100% 100%;
+  background-repeat: no-repeat, repeat, repeat, no-repeat;
+  background-size: 460px auto, 140px 140px, 480px 480px, 100% 100%;
+  background-position: right -46px bottom -64px, 0 0, 0 0, center;
   box-shadow: inset 0 0 0 1px rgba(46, 41, 27, .16), 0 40px 80px -40px rgba(0, 0, 0, .6);
   clip-path: none;
   transform: none;
@@ -1000,35 +1002,81 @@ html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-foot > span:
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-foot > span:nth-of-type(2),
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-foot > i:nth-of-type(1) { display: none; }
 
-/* --- poster --- */
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-wash { display: none; }
+/* --- poster · 全幅照片 + 底部纸带（电影海报版式） ---
+   版式：封面图铺满整张卡（无留白、无相框），品牌行浮在照片顶部用浅色字；
+   底部压一条旧纸说明带，左侧标题与元信息、右侧巨型时长，像贴在档案上的海报。 */
 html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-art {
-  inset: 56px 56px 56px auto;
-  width: 40%;
-}
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-sheet { padding: 72px 760px 52px 84px; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-top { inset: 72px 760px auto 84px; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-main {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  margin-top: auto;
-}
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-title { font-size: 54px; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-score {
-  align-items: flex-start;
-  text-align: left;
-  padding: 20px 0 0;
+  inset: 0;
+  width: auto;
   border: 0;
-  border-top: 1px solid rgba(46, 41, 27, .32);
+  box-shadow: none;
+  z-index: 0;
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-wash {
+  display: block;
+  z-index: 1;
+  background-image:
+    linear-gradient(180deg, rgba(24, 21, 15, .8) 0%, rgba(24, 21, 15, .34) 10%, rgba(24, 21, 15, 0) 22%),
+    linear-gradient(0deg, rgba(24, 21, 15, .46) 0%, rgba(24, 21, 15, .1) 14%, rgba(24, 21, 15, 0) 26%);
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-sheet {
+  inset: auto 0 0 0;
+  height: 300px;
+  padding: 36px 84px 30px;
+  border-top: 2px solid rgba(46, 41, 27, .55);
+  box-shadow: 0 -22px 44px -26px rgba(0, 0, 0, .78), inset 0 0 0 1px rgba(46, 41, 27, .16);
+  /* 表盘压在纸带右端、巨型时长背后，像盖在数字上的档案印 */
+  background-position: right 118px bottom -246px, 0 0, 0 0, center;
+  background-size: 560px auto, 140px 140px, 480px 480px, 100% 100%;
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-sheet::before { display: none; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-top { inset: 44px 84px auto 84px; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-brand,
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-no {
+  color: #f2ead9;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .6);
+  letter-spacing: .2em;
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-main {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 64px;
+  margin-top: 0;
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-title { font-size: 46px; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-hours b { font-size: 96px; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-facts { display: none; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-score {
+  align-items: flex-end;
+  text-align: right;
+  padding: 0;
+  border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-hours b { font-size: 92px; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-ladder,
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-tier { width: 100%; margin-left: 0; max-width: none; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-deco::before { left: 1010px; top: 300px; }
-html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-deco::after { left: 84px; bottom: 76px; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-ladder {
+  width: 320px;
+  margin-top: 10px;
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-tier { margin-top: 6px; }
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(46, 41, 27, .28);
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-deco::before {
+  left: 1090px;
+  top: 250px;
+  border-color: rgba(242, 234, 217, .42);
+}
+html[data-theme="grimoire"] .share-card[data-variant="poster"] .sc-deco::after {
+  left: auto;
+  right: 84px;
+  bottom: 322px;
+  width: 84px;
+  background: rgba(242, 234, 217, .45);
+}
 
 /* --- dossier --- */
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-art {
@@ -1041,7 +1089,12 @@ html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-frame {
   inset: 104px 64px auto 64px;
   height: 628px;
 }
-html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-sheet { padding: 44px 84px 48px; }
+html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-sheet {
+  padding: 44px 84px 48px;
+  /* 表盘落在文字区右下，半出纸外 */
+  background-position: right -84px bottom 24px, 0 0, 0 0, center;
+  background-size: 470px auto, 140px 140px, 480px 480px, 100% 100%;
+}
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-title { font-size: 52px; }
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-hours b { font-size: 112px; }
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-score {
@@ -1053,22 +1106,33 @@ html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-tier { margi
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-deco::before { left: 560px; top: 592px; }
 html[data-theme="grimoire"] .share-card[data-variant="dossier"] .sc-deco::after { left: 84px; bottom: 62px; }
 
-/* --- score --- */
+/* --- score · 纸面台账 + 右上证件照（成绩单版式） ---
+   版式：整张卡是纸，不做满幅图；右上角贴一张小幅照片（略斜，卡纸衬边），
+   左侧标题与索引说明，下方巨型时长 + 横向量程 + 四列数据台账。
+   与海报版"图压满、字在底部纸带"完全相反：这里是纸压满、图是一张贴片。 */
 html[data-theme="grimoire"] .share-card[data-variant="score"] { --sc-frame-inset: 26px; }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-art {
-  inset: 60px 60px 60px auto;
-  width: 34%;
+  inset: 58px 74px auto auto;
+  width: 286px;
+  height: 330px;
+  z-index: 4;
+  transform: rotate(-1.4deg);
+  border-width: 7px;
+  box-shadow: 0 0 0 1px rgba(46, 41, 27, .42), 0 26px 44px -26px rgba(0, 0, 0, .62);
 }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-wash { display: none; }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-sheet {
-  inset: 0 616px 0 0;
-  padding: 60px 56px 44px 72px;
+  inset: 0;
+  padding: 54px 84px 42px;
+  /* 表盘放在照片下方的空白里，撑起右半张纸，不再是空洞 */
+  background-position: right 54px top 300px, 0 0, 0 0, center;
+  background-size: 540px auto, 140px 140px, 480px 480px, 100% 100%;
 }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-top { inset: 60px auto auto 72px; }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-sheet::before { display: none; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-top { inset: 56px 420px auto 84px; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-id { padding-right: 360px; }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-main {
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 26px;
   margin: auto 0 0;
 }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-main::before {
@@ -1081,28 +1145,46 @@ html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-main::before {
   letter-spacing: .1em;
   color: #423b2c;
 }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-title { font-size: 48px; }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-hours b { font-size: 124px; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-title { font-size: 44px; }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-score {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
   text-align: left;
-  padding: 20px 0 0;
+  gap: 10px;
+  padding: 24px 0 0;
   border: 0;
-  border-top: 1px solid rgba(46, 41, 27, .32);
+  border-top: 2px solid rgba(46, 41, 27, .42);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-hours { margin-top: 0; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-hours b { font-size: 152px; line-height: .9; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-hours em { font-size: 21px; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-ladder { width: 100%; margin-top: 12px; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-tier { margin-top: 4px; }
 html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 26px;
-  margin-top: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 34px;
+  margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid rgba(46, 41, 27, .22);
 }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-deco::before { left: 940px; top: 88px; }
-html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-deco::after { left: 72px; bottom: 58px; }
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-facts .sc-fact b { font-size: 26px; }
+/* 贴照片的胶带：压在照片左上角，略斜，半透明纸色 —— 让照片像"贴上去的" */
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-deco::before {
+  left: 1206px;
+  top: 40px;
+  width: 104px;
+  height: 30px;
+  border: 1px solid rgba(46, 41, 27, .18);
+  background: rgba(233, 225, 210, .82);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+  transform: rotate(-32deg);
+}
+html[data-theme="grimoire"] .share-card[data-variant="score"] .sc-deco::after { left: 84px; bottom: 56px; width: 108px; }
 
 html[data-theme="grimoire"] {
   --sc-tint-shadow: #2b261a;
