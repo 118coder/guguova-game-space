@@ -3,7 +3,7 @@
   "id": "grimoire",
   "name": "冒险者档案 · GRIMOIRE",
   "author": "NOVA",
-  "version": "1.5.20",
+  "version": "1.5.21",
   "description": "旧纸档案：暗色桌面上的一张撕边横卡片，墨字、花纹带、钟表刻线与「已登记」贴纸。自带「档案启封」开场。",
   "css": "theme.css",
   "preview": "assets/preview.jpg",
