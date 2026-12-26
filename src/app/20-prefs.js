@@ -110,6 +110,8 @@
     // Entering or leaving the immersive layout changes the strip's box; the
     // stage padding has to follow in the same frame, not after a resize.
     syncDockHeight();
+    if (!on) immersiveRing(null);
+    requestAnimationFrame(ensureActiveTileVisible);
     if (announce) {
       toast(on ? '沉稳模式已开启 · 更少动画，更多留白' : '沉稳模式已关闭', 'moon');
     }

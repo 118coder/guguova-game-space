@@ -298,16 +298,18 @@
     });
   }
 
+  // Calm mode and narrow windows draw a row even with a saved rail preference.
+  function railIsVertical() {
+    return getComputedStyle(els.rail).flexDirection === 'column';
+  }
+
   function centerTile(index) {
     const tile = tileForIndex(index);
     if (!tile) return;
     const railRect = els.rail.getBoundingClientRect();
     const tileRect = tile.getBoundingClientRect();
-    const behavior = state.settings.reduceMotion ? 'auto' : 'smooth';
-    // The vertical layout scrolls the same rail on Y; scrolling `left` there
-    // did nothing, so the wheel changed the selection without ever revealing
-    // the newly selected tile (user report).
-    if (document.body.classList.contains('layout-rail')) {
+    const behavior = state.settings.reduceMotion || window.NovaMotion?.reduce ? 'auto' : 'smooth';
+    if (railIsVertical()) {
       const delta = (tileRect.top + tileRect.height / 2) - (railRect.top + railRect.height / 2);
       els.rail.scrollBy({ top: delta, behavior });
       return;
@@ -321,19 +323,10 @@
     if (!tile) return;
     const railRect = els.rail.getBoundingClientRect();
     const tileRect = tile.getBoundingClientRect();
-    const margin = 8;
-    if (document.body.classList.contains('layout-rail')) {
-      if (tileRect.top < railRect.top + margin) {
-        els.rail.scrollBy({ top: tileRect.top - railRect.top - margin, behavior: 'auto' });
-      } else if (tileRect.bottom > railRect.bottom - margin) {
-        els.rail.scrollBy({ top: tileRect.bottom - railRect.bottom + margin, behavior: 'auto' });
-      }
-      return;
-    }
-    if (tileRect.left < railRect.left + margin) {
-      els.rail.scrollBy({ left: tileRect.left - railRect.left - margin, behavior: 'auto' });
-    } else if (tileRect.right > railRect.right - margin) {
-      els.rail.scrollBy({ left: tileRect.right - railRect.right + margin, behavior: 'auto' });
-    }
+    // A small edge nudge can snap to the adjacent cover and still clip this one.
+    const clipped = railIsVertical()
+      ? tileRect.top < railRect.top || tileRect.bottom > railRect.bottom
+      : tileRect.left < railRect.left || tileRect.right > railRect.right;
+    if (clipped) centerTile(state.index);
   }
 

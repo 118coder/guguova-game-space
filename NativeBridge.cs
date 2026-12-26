@@ -310,6 +310,8 @@ public sealed partial class NativeBridge
             elevated = IsElevated(),
             currentGameId = current?.Id,
             settings = library.Settings,
+            // The theme list, styles and audio can finish after the opening deadline.
+            themeIntro = _themes.GetActive(library.Settings.Theme) is { Ok: true } theme ? theme.Intro : null,
             // The first-run import prompt is a product decision, not a setting:
             // it shows once, then the flag lives next to the rest of the store.
             firstRun = !library.Settings.FirstRunDone,

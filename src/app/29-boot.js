@@ -101,7 +101,6 @@
   }
 
   async function init() {
-    syncMotionUI();
     updateClock();
     setInterval(updateClock, 1000);
     setInterval(refreshLive, 30000);
@@ -131,6 +130,9 @@
       state.games = [];
     }
 
+    // Apply the saved mode before measuring the first frame or saving a selection.
+    syncMotionUI();
+    applyLayout(state.settings.layout, { silent: true });
     buildBackdrop();
     buildRail();
     buildAppearanceSwitcher();
@@ -198,27 +200,21 @@
     setTimeout(refitLogos, 500);
     setTimeout(() => setNav(document.documentElement.dataset.view || 'home'), 240);
 
-    /* Opening ritual: the theme may name a preset ("intro": "ink").
-       If themes are slow, the default preset starts and the shell is
-       never held hostage by a stylesheet. */
-    const introPreset = Promise.race([
-      themesReady.then(() => {
-        const theme = window.NovaTheme ? window.NovaTheme.find(state.theme) : null;
-        return (theme && theme.intro) || 'gilded';
-      }),
-      new Promise((resolve) => setTimeout(() => resolve('gilded'), 2500))
-    ]);
-
-    introPreset.then((preset) => {
+    // A slow stylesheet or sound may delay the opening, never change its preset.
+    // Older hosts omit themeIntro, so use the manifest once the list is available.
+    Promise.race([
+      themesReady,
+      new Promise((resolve) => setTimeout(resolve, 2500))
+    ]).then(() => {
       if (!window.NovaIntro || (state.system && state.system.tier === 'safe')) {
         document.body.classList.add('is-booted');
         setTimeout(maybeAskFirstRun, 620);
         return;
       }
-      // The theme's boot file is a sequence authored on its intro keyframes:
-      // firing it as the animation starts is what lands the hits on the beats.
-      themesReady.then(() => audio.boot()).catch(() => {});
+      const preset = boot?.themeIntro || window.NovaTheme?.find(state.settings.theme)?.intro || 'gilded';
+      // Don't start a late cue after the player has already skipped the intro.
       const played = window.NovaIntro.play({ intro: preset });
+      audio.boot();
       played.then(() => {
         // Skip or natural end: fade whatever is left of the sequence.
         audio.stopLong('boot', 0.3);
