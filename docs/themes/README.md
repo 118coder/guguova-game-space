@@ -1,5 +1,7 @@
 # 主题接口 · 分文件索引
 
+> 下表是设计档案快照，不是当前版本清单。维护前请核对 `themes/<id>/theme.json`、内置 NOVA 的 `src/theme-engine.js` 和 [主题排障表](../THEME-TROUBLESHOOTING.md)。例如 GRIMOIRE 当前开屏是 `unseal`，不是早期的 `seal`。
+
 > 每套主题的完整设计理念、配色分工、字体、构图、动画与设置用户卡见 **`docs/DESIGN-PHILOSOPHY.md` §5**。
 
 每套主题一份：设计语言、配色/字体、专属控件、可复用接口与版本。

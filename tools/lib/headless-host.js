@@ -702,9 +702,10 @@ async function startHost(options = {}) {
   const width = options.width || 1439;
   const height = options.height || 1124;
   const scale = options.scale || 1;
-  // src/app.js is assembled from src/app/* parts; every QA session gets a
-  // fresh assembly so a stale build can never produce misleading screenshots.
-  buildApp.build({ quiet: true });
+  // Normally assemble src/app.js before QA. Read-only checks must report
+  // a stale bundle instead of silently repairing it.
+  if (options.checkOnly) buildApp.check();
+  else buildApp.build({ quiet: true });
   const server = await startServer();
   const browser = await launchBrowser({
     width, height, scale,

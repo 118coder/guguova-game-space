@@ -1,0 +1,6 @@
+interface:
+  display_name: "GUGUOVA · 主题原稿与双模式"
+  short_description: "按原稿查主题、封面和双模式问题，只修已确认的缺陷。"
+  default_prompt: "请使用 $guguova-theme-repair，先核对用户描述中的原稿和界面位置。列出能复现的主题、封面或普通/沉稳模式问题，不重画、不改本机。"
+policy:
+  allow_implicit_invocation: false

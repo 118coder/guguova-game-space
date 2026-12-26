@@ -1,0 +1,6 @@
+interface:
+  display_name: "GUGUOVA · 启动器回归检查"
+  short_description: "从游戏库和设置追到宿主，检查启动、计时、缩放与退出行为。"
+  default_prompt: "请使用 $guguova-launcher-check，按描述定位启动器异常，先用演示库复现，区分浏览器可验证项和需隔离桌面验证的项。"
+policy:
+  allow_implicit_invocation: false
