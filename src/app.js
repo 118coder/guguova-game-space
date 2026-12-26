@@ -4124,16 +4124,18 @@
     });
   }
 
+  // Calm mode and narrow windows draw a row even with a saved rail preference.
+  function railIsVertical() {
+    return getComputedStyle(els.rail).flexDirection === 'column';
+  }
+
   function centerTile(index) {
     const tile = tileForIndex(index);
     if (!tile) return;
     const railRect = els.rail.getBoundingClientRect();
     const tileRect = tile.getBoundingClientRect();
-    const behavior = state.settings.reduceMotion ? 'auto' : 'smooth';
-    // The vertical layout scrolls the same rail on Y; scrolling `left` there
-    // did nothing, so the wheel changed the selection without ever revealing
-    // the newly selected tile (user report).
-    if (document.body.classList.contains('layout-rail')) {
+    const behavior = state.settings.reduceMotion || window.NovaMotion?.reduce ? 'auto' : 'smooth';
+    if (railIsVertical()) {
       const delta = (tileRect.top + tileRect.height / 2) - (railRect.top + railRect.height / 2);
       els.rail.scrollBy({ top: delta, behavior });
       return;
@@ -4147,20 +4149,11 @@
     if (!tile) return;
     const railRect = els.rail.getBoundingClientRect();
     const tileRect = tile.getBoundingClientRect();
-    const margin = 8;
-    if (document.body.classList.contains('layout-rail')) {
-      if (tileRect.top < railRect.top + margin) {
-        els.rail.scrollBy({ top: tileRect.top - railRect.top - margin, behavior: 'auto' });
-      } else if (tileRect.bottom > railRect.bottom - margin) {
-        els.rail.scrollBy({ top: tileRect.bottom - railRect.bottom + margin, behavior: 'auto' });
-      }
-      return;
-    }
-    if (tileRect.left < railRect.left + margin) {
-      els.rail.scrollBy({ left: tileRect.left - railRect.left - margin, behavior: 'auto' });
-    } else if (tileRect.right > railRect.right - margin) {
-      els.rail.scrollBy({ left: tileRect.right - railRect.right + margin, behavior: 'auto' });
-    }
+    // A small edge nudge can snap to the adjacent cover and still clip this one.
+    const clipped = railIsVertical()
+      ? tileRect.top < railRect.top || tileRect.bottom > railRect.bottom
+      : tileRect.left < railRect.left || tileRect.right > railRect.right;
+    if (clipped) centerTile(state.index);
   }
 
 /* ============================================================
@@ -4248,6 +4241,7 @@
       if (use) use.setAttribute('href', next === 'rail' ? '#i-layout-row' : '#i-layout-rail');
     }
     if (!options.silent) {
+      requestAnimationFrame(ensureActiveTileVisible);
       saveSettings();
       toast(next === 'rail' ? '已切换为竖排' : '已切换为横排', 'check');
     }
@@ -7164,6 +7158,8 @@
     // Entering or leaving the immersive layout changes the strip's box; the
     // stage padding has to follow in the same frame, not after a resize.
     syncDockHeight();
+    if (!on) immersiveRing(null);
+    requestAnimationFrame(ensureActiveTileVisible);
     if (announce) {
       toast(on ? '沉稳模式已开启 · 更少动画，更多留白' : '沉稳模式已关闭', 'moon');
     }
@@ -8543,10 +8539,8 @@
     freezeThemeOrder();
 
     // The host remembers the active theme; apply it before first paint settles.
-    const preferred = state.settings.theme && window.NovaTheme.find(state.settings.theme)
-      ? state.settings.theme
-      : 'nova';
-    await window.NovaTheme.activate(preferred, { silent: true });
+    const preferred = window.NovaTheme.find(state.settings.theme);
+    await window.NovaTheme.activate(preferred.ok === false ? 'nova' : preferred.id, { silent: true, persist: false });
     state.theme = window.NovaTheme.activeId;
     // This path bypasses applyTheme, so the restored theme's cues have to be
     // loaded here too — otherwise boot and the first game launch are silent
@@ -10224,9 +10218,9 @@
   /** Draw the pad ring on whatever we just moved to, without pretending
       the input device changed. */
   function immersiveRing(el) {
-    if (!el) return;
     if (immersiveRingEl && immersiveRingEl !== el) immersiveRingEl.classList.remove('is-pad-focus');
     immersiveRingEl = el;
+    if (!el) return;
     el.classList.add('is-pad-focus');
     try { el.focus({ preventScroll: true }); } catch (error) {}
     try { el.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (error) {}
@@ -11234,7 +11228,6 @@
   }
 
   async function init() {
-    syncMotionUI();
     updateClock();
     setInterval(updateClock, 1000);
     setInterval(refreshLive, 30000);
@@ -11264,6 +11257,9 @@
       state.games = [];
     }
 
+    // Apply the saved mode before measuring the first frame or saving a selection.
+    syncMotionUI();
+    applyLayout(state.settings.layout, { silent: true });
     buildBackdrop();
     buildRail();
     buildAppearanceSwitcher();
@@ -11331,27 +11327,21 @@
     setTimeout(refitLogos, 500);
     setTimeout(() => setNav(document.documentElement.dataset.view || 'home'), 240);
 
-    /* Opening ritual: the theme may name a preset ("intro": "ink").
-       If themes are slow, the default preset starts and the shell is
-       never held hostage by a stylesheet. */
-    const introPreset = Promise.race([
-      themesReady.then(() => {
-        const theme = window.NovaTheme ? window.NovaTheme.find(state.theme) : null;
-        return (theme && theme.intro) || 'gilded';
-      }),
-      new Promise((resolve) => setTimeout(() => resolve('gilded'), 2500))
-    ]);
-
-    introPreset.then((preset) => {
+    // A slow stylesheet or sound may delay the opening, never change its preset.
+    // Older hosts omit themeIntro, so use the manifest once the list is available.
+    Promise.race([
+      themesReady,
+      new Promise((resolve) => setTimeout(resolve, 2500))
+    ]).then(() => {
       if (!window.NovaIntro || (state.system && state.system.tier === 'safe')) {
         document.body.classList.add('is-booted');
         setTimeout(maybeAskFirstRun, 620);
         return;
       }
-      // The theme's boot file is a sequence authored on its intro keyframes:
-      // firing it as the animation starts is what lands the hits on the beats.
-      themesReady.then(() => audio.boot()).catch(() => {});
+      const preset = boot?.themeIntro || window.NovaTheme?.find(state.settings.theme)?.intro || 'gilded';
+      // Don't start a late cue after the player has already skipped the intro.
       const played = window.NovaIntro.play({ intro: preset });
+      audio.boot();
       played.then(() => {
         // Skip or natural end: fade whatever is left of the sequence.
         audio.stopLong('boot', 0.3);

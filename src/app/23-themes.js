@@ -313,10 +313,8 @@
     freezeThemeOrder();
 
     // The host remembers the active theme; apply it before first paint settles.
-    const preferred = state.settings.theme && window.NovaTheme.find(state.settings.theme)
-      ? state.settings.theme
-      : 'nova';
-    await window.NovaTheme.activate(preferred, { silent: true });
+    const preferred = window.NovaTheme.find(state.settings.theme);
+    await window.NovaTheme.activate(preferred.ok === false ? 'nova' : preferred.id, { silent: true, persist: false });
     state.theme = window.NovaTheme.activeId;
     // This path bypasses applyTheme, so the restored theme's cues have to be
     // loaded here too — otherwise boot and the first game launch are silent

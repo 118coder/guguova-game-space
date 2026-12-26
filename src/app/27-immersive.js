@@ -46,9 +46,9 @@
   /** Draw the pad ring on whatever we just moved to, without pretending
       the input device changed. */
   function immersiveRing(el) {
-    if (!el) return;
     if (immersiveRingEl && immersiveRingEl !== el) immersiveRingEl.classList.remove('is-pad-focus');
     immersiveRingEl = el;
+    if (!el) return;
     el.classList.add('is-pad-focus');
     try { el.focus({ preventScroll: true }); } catch (error) {}
     try { el.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (error) {}

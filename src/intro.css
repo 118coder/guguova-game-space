@@ -5448,3 +5448,8 @@ html.reduce-motion .intro-ar-sub {
   opacity: 1 !important;
   transform: none !important;
 }
+
+/* Don't show the default emblem while the saved preset is still being read. */
+.intro:not([data-intro]) > *,
+.intro:not([data-intro])::before,
+.intro:not([data-intro])::after { display: none; }

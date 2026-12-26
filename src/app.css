@@ -2677,3 +2677,13 @@ html[data-theme] .menu-key { color: currentColor; opacity: 1; }
 
 /* The "/" shortcut cap is text, not a surface: use the readable accent. */
 html[data-theme] .lib-search .keycap { color: var(--accent-text, var(--muted)); }
+/* Keep the window controls on-screen without folding the navigation labels.
+   A few themes set their own !important button padding for wide windows. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .topbar { gap: 12px; padding-inline: 2vw; }
+  .topbar .top-right { gap: clamp(4px, 5vw - 44px, 12px); }
+  .topbar .nav-btn { white-space: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  html[data-theme] .topbar .nav-btn { padding-inline: 10px !important; }
+}

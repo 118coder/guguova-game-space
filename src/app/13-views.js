@@ -83,6 +83,7 @@
       if (use) use.setAttribute('href', next === 'rail' ? '#i-layout-row' : '#i-layout-rail');
     }
     if (!options.silent) {
+      requestAnimationFrame(ensureActiveTileVisible);
       saveSettings();
       toast(next === 'rail' ? '已切换为竖排' : '已切换为横排', 'check');
     }
