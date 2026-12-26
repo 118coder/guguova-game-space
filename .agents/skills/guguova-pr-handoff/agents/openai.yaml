@@ -1,0 +1,6 @@
+interface:
+  display_name: "GUGUOVA · 提交与交接"
+  short_description: "审查改动范围、验收证据和隐私，按授权准备或合并 PR 并写交接。"
+  default_prompt: "请使用 $guguova-pr-handoff，检查本次变更、测试证据和公开范围，先整理 PR 草稿与交接。没有明确授权不推送、不合并、不发版。"
+policy:
+  allow_implicit_invocation: false

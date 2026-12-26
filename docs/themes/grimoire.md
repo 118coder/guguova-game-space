@@ -1,5 +1,7 @@
 # 冒险者档案 · GRIMOIRE
 
+> **以下为旧版设计记录，不是当前还原基准。** 当前 [主题清单](../../themes/grimoire/theme.json) 指定 `unseal`（档案启封）。请以确认过的[主题源码](../../themes/grimoire/theme.css)与原图为准，不要按旧记录补画蜡封。
+
 > 版本 **1.5.3** · 开屏 `seal（归档盖章）` · 进游戏 `grStamp（火漆盖章）`
 
 > 完整设计理念与维护要点：`docs/DESIGN-PHILOSOPHY.md` §5.10

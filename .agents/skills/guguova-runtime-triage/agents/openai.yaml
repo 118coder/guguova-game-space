@@ -1,0 +1,6 @@
+interface:
+  display_name: "GUGUOVA · 启动与版本排查"
+  short_description: "区分程序、资源包、用户主题与缓存，定位首段动画或旧文件问题。"
+  default_prompt: "请使用 $guguova-runtime-triage，只读追踪启动和资源来源，列出首个不一致点、验证方法与最小处理建议，不覆盖玩家文件。"
+policy:
+  allow_implicit_invocation: false

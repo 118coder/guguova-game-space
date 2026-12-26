@@ -1,5 +1,7 @@
 # GUGUOVA 下一轮交接文档
 
+> 新任务先读 [维护手册](MAINTENANCE.md) 和 [主题排障表](THEME-TROUBLESHOOTING.md)。以下是历次记录，版本、操作和授权仅对应当时的任务。
+
 > 🚀 **v1.21.0 已发行（2026-12-02）**：沉浸式首页卡片「一卡十四风格」+ 左右封边修订。
 > PR [#50](https://github.com/118coder/guguova-game-space/pull/50) squash `d6b3f71f`；
 > 版本提交 `4b487e16`；发布工具修复 `9831d8bb`。
@@ -287,7 +289,7 @@ Magpie 缩放最后一步被环境卡住（提权僵尸服务端），Owner 叫�
 1. 本文 §1.14 —— 1.16.4 六件事的实现与验证；
 2. 本文 §1.13 —— 上一轮时长阶梯（未动，tier-shots 断言仍在守）；
 3. 本文 §7 P0 —— 实机验收清单（本轮六项 + 1.16.3 颜色回访）；
-4. `.agents/skills/guguova-theme-design/SKILL.md` —— 改主题时照着执行。
+4. 旧记录中的 `guguova-theme-design` 不随仓库分发。现在维护原稿时，按需明确选用仓库内的 [主题修复技能](../.agents/skills/guguova-theme-repair/SKILL.md)。
 
 ---
 

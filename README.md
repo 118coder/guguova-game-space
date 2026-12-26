@@ -301,13 +301,17 @@ Steam 游戏如果封面糊，点「用 Steam 最新封面重新导入」；它�
 
 ---
 
+## 维护与排查
+
+先看 [维护手册与四个项目技能](docs/MAINTENANCE.md)。遇到主题封面、启动动画或普通/沉稳模式问题，直接看 [按现象排查](docs/THEME-TROUBLESHOOTING.md)。仅检查源码不需要启动桌面程序或打包。
+
 ## 从源码构建
 
-需要 .NET 10 SDK。
+现代版需要 .NET 10 SDK。以下命令会启动程序或生成产物，请使用隔离测试环境；完整前置条件见 [发布手册](docs/RELEASE.md)。
 
 ```bash
 dotnet run
-bash tools/release.sh --version 1.15.0     # 构建 + 校验 + 单 exe 冒烟
+bash tools/release.sh     # 按 version.json 构建、校验与冒烟，不发布
 ```
 
 产物在 `dist\`，附带 `release-manifest.json`（SHA-256 和体积）。
