@@ -260,6 +260,7 @@
     launchKicker: $('#launchKicker'),
     launchZh: $('#launchZh'),
     launchStatus: $('#launchStatus'),
+    launchHint: $('#launchHint'),
     launchFootMeta: $('#launchFootMeta'),
     sleepOverlay: $('#sleepOverlay'),
     sleepTime: $('#sleepTime'),

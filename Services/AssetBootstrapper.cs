@@ -56,7 +56,15 @@ public static class AssetBootstrapper
     /// the resource is missing (the caller throws in that case).</summary>
     public static string StampEmbeddedZip(string resourceName)
     {
-        using var stream = typeof(AssetBootstrapper).Assembly.GetManifestResourceStream(resourceName);
+        var assembly = typeof(AssetBootstrapper).Assembly;
+        // The legacy packer stamps the exact embedded inputs. Older/other
+        // builds have no metadata; keep their byte-for-byte key unchanged.
+        foreach (var item in assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+        {
+            if (item.Key == resourceName && item.Value is { Length: 64 } digest && digest.All(Uri.IsHexDigit))
+                return digest.Substring(0, 10).ToLowerInvariant();
+        }
+        using var stream = assembly.GetManifestResourceStream(resourceName);
         if (stream == null) return "";
         using var sha = SHA256.Create();
         var hash = sha.ComputeHash(stream);

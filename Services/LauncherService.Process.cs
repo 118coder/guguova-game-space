@@ -18,12 +18,12 @@ public sealed partial class LauncherService
     /// player opens and closes again must not hold the entry pending for the
     /// whole window, so an emptied launcher tree fails the attempt after a
     /// short grace.</summary>
-    private void WatchLauncherBody(GameEntry game)
+    private void WatchLauncherBody(GameEntry game, LauncherTreeScope scope, HashSet<int>? known,
+        DateTime started, int launcherPid)
     {
         var gameId = game.Id;
-        // Processes of the body exe that already exist are skipped: the watch
-        // is waiting for the one THIS launcher start produces.
-        var known = new HashSet<int>(BodyProcessPids(game));
+        bool Waiting() => _pendingLauncher.Contains(gameId) &&
+            _launcherTreeScopes.TryGetValue(gameId, out var active) && active == scope;
         // Player-configurable: 设置 → 启动与关闭. 30 minutes by default;
         // the clamp is repeated here so a hand-edited library.json can never
         // turn the wait into zero (instant kill) or an unbounded hang.
@@ -39,8 +39,8 @@ public sealed partial class LauncherService
 
         var thread = new System.Threading.Thread(() =>
         {
-            var started = DateTime.UtcNow;
             DateTime? launcherGoneAt = null;
+            var family = new HashSet<int> { launcherPid };
             try
             {
                 while (DateTime.UtcNow - started < budget)
@@ -49,16 +49,29 @@ public sealed partial class LauncherService
 
                     lock (_gate)
                     {
-                        if (!_pendingLauncher.Contains(gameId)) return; // stopped or superseded
+                        if (!Waiting()) return; // stopped or superseded
                     }
 
-                    var process = FindBodyProcess(game, known, started);
+                    var snapshot = ProcessSnapshot.Read();
+                    if (snapshot == null)
+                    {
+                        launcherGoneAt = null;
+                        continue;
+                    }
+                    var process = FindBodyProcess(game, BodyProcesses(game, snapshot), known, started);
                     if (process == null)
                     {
-                        // A missing job handle means the OS refused to track the
-                        // tree (elevated launcher): keep the full window rather
-                        // than calling a live login window closed.
                         var active = launcherJob?.ActiveProcesses();
+                        var countedByJob = active.HasValue;
+                        if (!countedByJob && launcherPid > 0)
+                        {
+                            // A higher-integrity login window may not accept a
+                            // job handle. Follow its reported children as well:
+                            // a wrapper can exit while the login is still open.
+                            foreach (var entry in snapshot)
+                                if (family.Contains(entry.ParentPid)) family.Add(entry.Pid);
+                            active = snapshot.Any(p => family.Contains(p.Pid)) ? 1 : 0;
+                        }
                         if (active == null || active > 0)
                         {
                             launcherGoneAt = null;
@@ -69,20 +82,30 @@ public sealed partial class LauncherService
 
                         lock (_gate)
                         {
+                            if (!Waiting()) return;
                             _pendingLauncher.Remove(gameId);
                             _launchOptions.Remove(gameId);
+                            if (!countedByJob)
+                            {
+                                // A snapshot may release a stale wait, never
+                                // authorize a kill or a directory sweep.
+                                _launcherTreeScopes.Remove(gameId);
+                                _launcherTreePids.Remove(gameId);
+                            }
                         }
-                        DisposeLauncherJob(gameId);
-                        // No game body ever appeared: this is the one case
-                        // where force-closing the stuck launcher is right.
-                        KillLauncherTree(gameId, preserveLauncher: false);
+                        if (countedByJob) KillLauncherTree(gameId, preserveLauncher: false);
+                        else DisposeLauncherJob(gameId);
                         Log.Write($"launcher closed without body {game.Name} launcher={game.LauncherPath}");
                         GameFailed?.Invoke(gameId,
                             "游戏启动器已经关闭，没有等到游戏本体。重新点开始游戏就会再拉起启动器。");
                         return;
                     }
 
-                    lock (_gate) _pendingLauncher.Remove(gameId);
+                    lock (_gate)
+                    {
+                        if (!Waiting()) { process.Dispose(); return; }
+                        _pendingLauncher.Remove(gameId);
+                    }
                     DisposeLauncherJob(gameId);
                     AttachProcess(game, process);
                     return;
@@ -90,6 +113,7 @@ public sealed partial class LauncherService
 
                 lock (_gate)
                 {
+                    if (!Waiting()) return;
                     _pendingLauncher.Remove(gameId);
                     _launchOptions.Remove(gameId);
                 }
@@ -103,11 +127,15 @@ public sealed partial class LauncherService
             {
                 lock (_gate)
                 {
+                    if (!_launcherTreeScopes.TryGetValue(gameId, out var current) || current != scope) return;
                     _pendingLauncher.Remove(gameId);
                     _launchOptions.Remove(gameId);
+                    _launcherTreeScopes.Remove(gameId);
+                    _launcherTreePids.Remove(gameId);
                 }
                 DisposeLauncherJob(gameId);
                 Log.Error("watch launcher body", ex);
+                GameFailed?.Invoke(gameId, "没能确认游戏状态，请查看游戏启动器窗口。");
             }
         })
         {
@@ -138,134 +166,63 @@ public sealed partial class LauncherService
     /// registered launcher.</summary>
     private static IEnumerable<string> BodyExePaths(GameEntry game)
     {
-        if (!string.IsNullOrWhiteSpace(game.ExePath)) yield return game.ExePath;
-        if (!string.IsNullOrWhiteSpace(game.ExePath2) &&
+        // A misconfigured first or alternate body must never time the login itself.
+        var launcher = SafeFullPath(game.LauncherPath);
+        bool IsBody(string path) => !string.IsNullOrWhiteSpace(path) &&
+            !string.Equals(SafeFullPath(path), launcher, StringComparison.OrdinalIgnoreCase);
+        if (IsBody(game.ExePath)) yield return game.ExePath;
+        if (IsBody(game.ExePath2) &&
             !string.Equals(game.ExePath2, game.ExePath, StringComparison.OrdinalIgnoreCase))
             yield return game.ExePath2;
     }
 
-    /// <summary>PIDs of currently running processes whose exe path equals one
-    /// of the game body paths — the pre-existing set the watch must ignore.</summary>
-    private static IEnumerable<int> BodyProcessPids(GameEntry game)
+    // Read names once, then open only plausible candidates. Null means that
+    // no trustworthy baseline exists, NOT that there were no running games.
+    private static List<ProcessSnapshot.Entry>? BodyProcesses(GameEntry game, List<ProcessSnapshot.Entry>? snapshot)
     {
-        var result = new List<int>();
-        var expected = new HashSet<string>(
-            BodyExePaths(game).Select(SafeFullPath).Where(p => p != null)!,
-            StringComparer.OrdinalIgnoreCase);
-        if (expected.Count == 0) return result;
-        foreach (var process in Process.GetProcesses())
-        {
-            try
-            {
-                var path = process.MainModule?.FileName;
-                if (!string.IsNullOrEmpty(path) && expected.Contains(SafeFullPath(path)!))
-                    result.Add(process.Id);
-            }
-            catch
-            {
-                // Protected processes reject MainModule; the snapshot pass below
-                // still finds them by name.
-            }
-            process.Dispose();
-        }
-
-        // Same blindness as FindBodyProcess: a protected previous instance must
-        // still count as "already there", or the watch would adopt it.
-        var names = BodyExePaths(game).Select(Path.GetFileName)
-            .Where(n => !string.IsNullOrEmpty(n)).ToArray();
-        foreach (var (pid, exeName) in ProcessSnapshot.Enumerate())
-        {
-            if (names.Any(n => string.Equals(exeName, n, StringComparison.OrdinalIgnoreCase)) &&
-                !result.Contains(pid))
-                result.Add(pid);
-        }
-
-        return result;
+        var names = BodyExePaths(game).Select(Path.GetFileName).ToArray();
+        return snapshot?.Where(p => names.Contains(p.Name, StringComparer.OrdinalIgnoreCase)).ToList();
     }
 
-    /// <summary>Finds the game body process: exact exe-path match first, and
-    /// for an elevated body that hides its module path, the file name plus a
-    /// fresh start time (processes that existed before the launch are in
-    /// `known`).</summary>
-    private Process? FindBodyProcess(GameEntry game, HashSet<int> known, DateTime launchedAt)
+    private static Process? FindBodyProcess(GameEntry game, List<ProcessSnapshot.Entry>? candidates,
+        HashSet<int>? known, DateTime launchedAt, Func<ProcessSnapshot.Entry, bool>? launcherChild = null)
     {
-        var candidates = BodyExePaths(game)
-            .Select(p => (Path: SafeFullPath(p), Name: Path.GetFileName(p)))
-            .ToArray();
-
-        foreach (var process in Process.GetProcesses())
+        if (candidates == null || candidates.Count == 0) return null;
+        var expected = BodyExePaths(game).Select(SafeFullPath).Where(p => p != null).ToArray();
+        Process? fallback = null;
+        foreach (var candidate in candidates)
         {
-            var keep = false;
-            try
+            var pid = candidate.Pid;
+            if (known != null && known.Contains(pid)) continue;
+            Process process;
+            try { process = Process.GetProcessById(pid); }
+            catch (ArgumentException) { continue; } // already exited
+
+            var path = ImagePath(pid);
+
+            if (!string.IsNullOrEmpty(path))
             {
-                if (!known.Contains(process.Id))
+                if (expected.Contains(SafeFullPath(path!), StringComparer.OrdinalIgnoreCase))
                 {
-                    string? path = null;
-                    var denied = false;
-                    try
-                    {
-                        path = process.MainModule?.FileName;
-                    }
-                    catch
-                    {
-                        // An elevated game rejects MainModule from a lower
-                        // integrity level.
-                        denied = true;
-                    }
-
-                    if (!string.IsNullOrEmpty(path))
-                    {
-                        keep = candidates.Any(c => c.Path != null &&
-                            string.Equals(SafeFullPath(path), c.Path, StringComparison.OrdinalIgnoreCase));
-                    }
-                    else if (denied)
-                    {
-                        // Anti-cheat processes (DNF's ACE, many Korean MMOs) refuse
-                        // both MainModule and StartTime, so requiring a start time
-                        // here made the fallback fail exactly where it was needed:
-                        // the body never matched and 计时 never started. `known`
-                        // already holds every same-named PID that existed before
-                        // this launch, so a name match is identity enough.
-                        keep = candidates.Any(c => c.Name != null &&
-                            string.Equals(process.ProcessName + ".exe", c.Name, StringComparison.OrdinalIgnoreCase))
-                            && StartedAfterOrUnknown(process, launchedAt.AddSeconds(-10));
-                    }
+                    fallback?.Dispose();
+                    return process;
                 }
+                // A readable different path is conclusive. Never reconsider
+                // it just because both installations use e.g. DNF.exe.
             }
-            catch
+            else if (fallback == null &&
+                !string.Equals(candidate.Name, Path.GetFileName(game.LauncherPath), StringComparison.OrdinalIgnoreCase) &&
+                (launcherChild?.Invoke(candidate) == true ||
+                    (known != null && StartedAfterOrUnknown(process, launchedAt.AddSeconds(-1)))))
             {
-                // Protected processes reject MainModule; skip them.
+                // An observed login requires parentage; an explicit launch has
+                // its pre-launch baseline. Exact paths always outrank either.
+                fallback = process;
+                continue;
             }
-
-            if (keep) return process;
             process.Dispose();
         }
-
-        // Second chance through the toolhelp snapshot. A process guarded by an
-        // anti-cheat driver can refuse every managed accessor including
-        // ProcessName, which leaves the loop above with nothing to compare —
-        // DNF's launcher hands the game to a protected process exactly like
-        // that, and the body watch then timed out with the game on screen.
-        // The snapshot reads the exe name from the kernel with no handle at all.
-        var bodyNames = candidates.Where(c => c.Name != null).Select(c => c.Name).ToArray();
-        if (bodyNames.Length > 0)
-        {
-            foreach (var (pid, exeName) in ProcessSnapshot.Enumerate())
-            {
-                if (!bodyNames.Any(n => string.Equals(exeName, n, StringComparison.OrdinalIgnoreCase))) continue;
-                if (known.Contains(pid)) continue;
-                try
-                {
-                    return Process.GetProcessById(pid);
-                }
-                catch
-                {
-                    // Exited between the snapshot and now.
-                }
-            }
-        }
-
-        return null;
+        return fallback;
     }
 
     /// <summary>Polls for the real game process, then attaches the normal exit
@@ -485,7 +442,7 @@ public sealed partial class LauncherService
     {
         try
         {
-            return process.StartTime >= threshold;
+            return process.StartTime.ToUniversalTime() >= threshold;
         }
         catch
         {
@@ -721,29 +678,28 @@ public sealed partial class LauncherService
     /// </summary>
     private static Process ReopenFullRights(Process process)
     {
+        Process? reopened = null;
         try
         {
-            var pid = process.Id;
-            var reopened = Process.GetProcessById(pid);
+            reopened = Process.GetProcessById(process.Id);
             if (string.Equals(reopened.ProcessName, process.ProcessName, StringComparison.OrdinalIgnoreCase))
+            {
+                process.Dispose();
                 return reopened;
+            }
         }
         catch
         {
             // The PID may already be gone (fast exit) or unreadable; the
             // original handle still covers the normal path.
         }
+        reopened?.Dispose();
         return process;
     }
 }
 
-/// <summary>
-/// Kernel-level process list (Toolhelp32) — the one view an anti-cheat driver
-/// cannot refuse. Every managed property on <see cref="System.Diagnostics.Process"/>
-/// needs a handle, so a protected game is invisible to it; this snapshot only
-/// needs the exe name and the pid, and works for SYSTEM-level processes from a
-/// normal user context. Used as the fallback identity for the game body.
-/// </summary>
+/// <summary>Read-only process list for body discovery and limited-access
+/// exit monitoring. An unavailable or incomplete list is never proof of exit.</summary>
 internal static class ProcessSnapshot
 {
     private const uint Th32CsSnapProcess = 0x00000002;
@@ -777,22 +733,28 @@ internal static class ProcessSnapshot
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
 
-    public static List<(int Pid, string Name)> Enumerate()
+    public static bool? Contains(int pid) => Read()?.Any(p => p.Pid == pid);
+
+    internal readonly record struct Entry(int Pid, string Name, int ParentPid);
+
+    public static List<Entry>? Read()
     {
-        var result = new List<(int, string)>();
+        var result = new List<Entry>();
         var snapshot = CreateToolhelp32Snapshot(Th32CsSnapProcess, 0);
-        if (snapshot == IntPtr.Zero || snapshot == InvalidHandleValue) return result;
+        if (snapshot == IntPtr.Zero || snapshot == InvalidHandleValue) return null;
         try
         {
             var entry = new ProcessEntry32W { dwSize = (uint)Marshal.SizeOf(typeof(ProcessEntry32W)) };
-            if (!Process32FirstW(snapshot, ref entry)) return result;
+            if (!Process32FirstW(snapshot, ref entry)) return null;
             do
             {
                 if (!string.IsNullOrEmpty(entry.szExeFile))
-                    result.Add(((int)entry.th32ProcessID, entry.szExeFile));
+                    result.Add(new Entry((int)entry.th32ProcessID, entry.szExeFile, (int)entry.th32ParentProcessID));
                 entry.dwSize = (uint)Marshal.SizeOf(typeof(ProcessEntry32W));
             }
             while (Process32NextW(snapshot, ref entry));
+            const int ErrorNoMoreFiles = 18;
+            if (Marshal.GetLastWin32Error() != ErrorNoMoreFiles) return null;
         }
         finally
         {

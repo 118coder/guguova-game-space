@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="#060707"
+        Background="#080806"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         StateChanged="Window_StateChanged">
@@ -16,27 +16,145 @@
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
   <Grid>
-    <Border x:Name="RootBorder" Background="#060707" BorderBrush="#241c12" BorderThickness="1">
+    <Border x:Name="RootBorder" Background="#080806" BorderBrush="#241c12" BorderThickness="1">
       <Grid>
-        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#060707" AllowDrop="True" Drop="OnWebDrop"/>
-        <Border x:Name="Splash" Background="#060707">
-          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Grid Width="48" Height="48" Margin="0,0,0,22" HorizontalAlignment="Center">
-              <Ellipse Width="44" Height="44" Stroke="#c9a86e" StrokeThickness="1" Opacity=".72"/>
-              <Ellipse Width="32" Height="32" Stroke="#7a5a2c" StrokeThickness="1" Opacity=".8"/>
-              <Rectangle Width="15" Height="15" Stroke="#e9dcbf" StrokeThickness="1.2" Fill="Transparent"
-                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Rectangle.RenderTransform>
-                  <RotateTransform Angle="45"/>
-                </Rectangle.RenderTransform>
+        <!-- WebView2 owns a child HWND. Covering it with another WPF element
+             does not work. Keep its real size and animation clock, but park it
+             outside the client area until the page reports a painted frame. -->
+        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#080806" AllowDrop="True" Drop="OnWebDrop">
+          <wv2:WebView2.RenderTransform>
+            <TranslateTransform X="{Binding ActualWidth, ElementName=RootBorder}"/>
+          </wv2:WebView2.RenderTransform>
+        </wv2:WebView2>
+        <Border x:Name="Splash" Background="#080806">
+          <Border.Resources>
+            <SolidColorBrush x:Key="BootFrame" Color="#776847"/>
+            <SolidColorBrush x:Key="BootFocus" Color="#5ED9C6"/>
+            <SolidColorBrush x:Key="BootStrong" Color="#FBF4E3"/>
+            <SolidColorBrush x:Key="BootLabel" Color="#E9DCBF"/>
+            <SolidColorBrush x:Key="BootAccent" Color="#F1D9A6"/>
+            <SolidColorBrush x:Key="BootOutline" Color="#E4C68B"/>
+            <SolidColorBrush x:Key="BootQuiet" Color="#937F55"/>
+            <SolidColorBrush x:Key="BootFace" Color="#221E16"/>
+            <SolidColorBrush x:Key="BootEdge" Color="#927D57"/>
+            <SolidColorBrush x:Key="BootOnAccent" Color="#17140D"/>
+            <SolidColorBrush x:Key="BootPressed" Color="#080806"/>
+            <Style x:Key="FrameCorner" TargetType="Border">
+              <Setter Property="Width" Value="24"/>
+              <Setter Property="Height" Value="24"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource BootFrame}"/>
+            </Style>
+            <Style x:Key="StartupAction" TargetType="Button">
+              <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+              <Setter Property="FontSize" Value="17"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="MinWidth" Value="144"/>
+              <Setter Property="Height" Value="52"/>
+              <Setter Property="Margin" Value="6,0"/>
+              <Setter Property="Cursor" Value="Hand"/>
+              <Setter Property="Background" Value="{DynamicResource BootFace}"/>
+              <Setter Property="Foreground" Value="{DynamicResource BootStrong}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource BootEdge}"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="FocusRing" CornerRadius="26" BorderThickness="2" Padding="2">
+                      <Border x:Name="Face" CornerRadius="22" BorderThickness="1"
+                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Face" Property="Background" Value="{DynamicResource BootStrong}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource BootOnAccent}"/>
+                      </Trigger>
+                      <Trigger Property="IsPressed" Value="True">
+                        <Setter TargetName="Face" Property="Background" Value="{DynamicResource BootOutline}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource BootPressed}"/>
+                      </Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource BootFocus}"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </Border.Resources>
+          <Grid>
+            <!-- Keep the same inset and scaling as #startupCover. The frame
+                 stays on the window edges even on an ultrawide monitor. -->
+            <Image x:Name="StartupArt" Margin="56" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                   AutomationProperties.Name="GUGUOVA 正在启动游戏空间"/>
+            <Grid x:Name="StartupActivity" Width="192" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,48"
+                  ClipToBounds="True" Background="#403724">
+              <Rectangle Width="72" HorizontalAlignment="Left">
+                <Rectangle.Fill>
+                  <LinearGradientBrush x:Name="StartupPulse" StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#005ED9C6" Offset="0"/>
+                    <GradientStop Color="#5ED9C6" Offset="0.5"/>
+                    <GradientStop Color="#005ED9C6" Offset="1"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+                <Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform>
+                <Rectangle.Style>
+                  <Style TargetType="Rectangle">
+                    <Style.Triggers>
+                      <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                          <BeginStoryboard Name="Loading">
+                            <Storyboard>
+                              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-72" To="192"
+                                                  Duration="0:0:1.35" RepeatBehavior="Forever"/>
+                            </Storyboard>
+                          </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="Loading"/></Trigger.ExitActions>
+                      </Trigger>
+                    </Style.Triggers>
+                  </Style>
+                </Rectangle.Style>
               </Rectangle>
-              <Ellipse Width="7" Height="7" Fill="#5ed9c6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
-            <TextBlock Text="N O V A" FontFamily="Segoe UI" FontSize="15" Foreground="#e9dcbf"
-                       HorizontalAlignment="Center" Margin="0,0,0,16" FontWeight="SemiBold"/>
-            <TextBlock Text="正在启动游戏空间…" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12"
-                       Foreground="#8a8172" HorizontalAlignment="Center"/>
-          </StackPanel>
+            <Grid x:Name="StartupHelp" Visibility="Collapsed">
+              <Grid.Background>
+                <RadialGradientBrush RadiusX="0.47" RadiusY="0.60" Center="0.5,0.45" GradientOrigin="0.5,0.45">
+                  <GradientStop Color="#353628" Offset="0"/>
+                  <GradientStop Color="#17140D" Offset="0.5"/>
+                  <GradientStop Color="#080806" Offset="1"/>
+                </RadialGradientBrush>
+              </Grid.Background>
+              <StackPanel VerticalAlignment="Center" Margin="56" MaxWidth="620" TextBlock.FontFamily="Microsoft YaHei UI">
+                <Grid Width="108" Height="108" Margin="0,0,0,18" SnapsToDevicePixels="False">
+                  <Path Data="M54,0 V108" Stroke="{DynamicResource BootQuiet}"/>
+                  <Path Data="M54,6 L102,54 54,102 6,54 Z" Stroke="{DynamicResource BootOutline}" StrokeThickness="1.5"/>
+                  <Path Data="M54,23 L85,54 54,85 23,54 Z" Stroke="{DynamicResource BootFocus}"/>
+                  <Path Data="M54,40 L68,54 54,68 40,54 Z" Fill="{DynamicResource BootAccent}"/>
+                </Grid>
+                <TextBlock Text="G U G U O V A" Foreground="{DynamicResource BootFocus}" TextAlignment="Center" FontFamily="Segoe UI"
+                           FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock x:Name="StartupTitle" Foreground="{DynamicResource BootStrong}" TextAlignment="Center" FontWeight="Bold"
+                           FontSize="36" Margin="0,12,0,12"/>
+                <ScrollViewer MaxHeight="118" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False" Margin="0,0,0,28">
+                  <TextBlock x:Name="StartupMessage" TextWrapping="Wrap" TextAlignment="Center" LineHeight="28"
+                             FontSize="18" Foreground="{DynamicResource BootLabel}"/>
+                </ScrollViewer>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                  <Button x:Name="StartupRetry" Style="{StaticResource StartupAction}" Content="重新加载" Click="RetryShell"
+                          Background="{DynamicResource BootAccent}" BorderBrush="{DynamicResource BootAccent}" Foreground="{DynamicResource BootOnAccent}"/>
+                  <Button Style="{StaticResource StartupAction}" Content="退出" Click="ExitStartup"/>
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+            <Grid Margin="32" IsHitTestVisible="False">
+              <Border Style="{StaticResource FrameCorner}" HorizontalAlignment="Left" VerticalAlignment="Top" BorderThickness="1,1,0,0"/>
+              <Border Style="{StaticResource FrameCorner}" HorizontalAlignment="Right" VerticalAlignment="Top" BorderThickness="0,1,1,0"/>
+              <Border Style="{StaticResource FrameCorner}" HorizontalAlignment="Left" VerticalAlignment="Bottom" BorderThickness="1,0,0,1"/>
+              <Border Style="{StaticResource FrameCorner}" HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="0,0,1,1"/>
+            </Grid>
+          </Grid>
         </Border>
       </Grid>
     </Border>

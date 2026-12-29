@@ -29,7 +29,7 @@ public sealed partial class LauncherService
         return idle;
     }
 
-    private void AttachProcess(GameEntry game, Process process)
+    private RunningSessionInfo? AttachProcess(GameEntry game, Process process, bool observed = false)
     {
         string path;
         try
@@ -43,97 +43,95 @@ public sealed partial class LauncherService
             path = game.ExePath;
         }
 
-        var info = new RunningSessionInfo(
-            Guid.NewGuid().ToString("N"),
-            game.Id,
-            game.Name,
-            path,
-            process.Id,
-            DateTime.UtcNow.ToString("o"));
-
-        process = ReopenFullRights(process);
-
+        if (!observed) process = ReopenFullRights(process);
+        var now = DateTime.UtcNow;
+        var countHere = GameLaunch.ModeFor(game) == GameLaunch.Direct;
+        RunningSessionInfo info;
         lock (_gate)
         {
+            if (observed && (Busy(game.Id) || _sessions.Values.Any(s => s.ProcessId == process.Id) ||
+                !ReferenceEquals(game, _store.Find(game.Id))))
+            {
+                process.Dispose();
+                return null;
+            }
+            // Steam and protocol clients already recorded their requests.
+            // A local launch counts only when the actual body was found.
+            if (countHere)
+            {
+                game.LaunchCount++;
+                game.LastPlayedUtc = now.ToString("o");
+            }
+            info = new RunningSessionInfo(Guid.NewGuid().ToString("N"), game.Id, game.Name,
+                path, process.Id, now.ToString("o")) { Observed = observed, LaunchCount = game.LaunchCount };
             _processes[game.Id] = process;
             _sessions[game.Id] = info;
-            _sessionStarts[game.Id] = DateTime.UtcNow;
+            _sessionStarts[game.Id] = now;
         }
 
+        if (countHere) _store.Save();
+        if (observed) EnsureIdleTimer();
+        WatchSession(info, process);
+        Log.Write($"game body attached {game.Name} pid={info.ProcessId} observed={observed}");
+        return info;
+    }
+
+    // A restricted exit handle says nothing about whether the game started.
+    // Direct and launcher-owned processes must both reach GameStarted, even
+    // when we need a different way to observe their eventual exit.
+    private void WatchSession(RunningSessionInfo info, Process process)
+    {
         try
         {
+            process.Exited += (_, _) => HandleExit(info, process);
             process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => HandleExit(game.Id, process);
-            if (process.HasExited) HandleExit(game.Id, process);
-            else
+            if (process.HasExited)
             {
-                GameDisplay.AllowForeground(process.Id);
-                GameStarted?.Invoke(info);
+                HandleExit(info, process);
+                return;
             }
         }
         catch (Exception ex)
         {
-            Log.Error("attach steam game", ex);
-            // A process protected by an anti-cheat driver refuses the handle that
-            // EnableRaisingEvents needs, so Exited never fires and the session
-            // would stay open forever — the clock runs, but nothing is ever
-            // written. Poll the PID instead so the session still closes.
-            PollForExit(game.Id, process.Id);
+            if (!IsCurrent(info)) return;
+            Log.Write($"exit watch fallback pid={info.ProcessId} ({ex.Message})");
+            _ = PollForExit(info);
         }
 
-        Log.Write($"game body attached {game.Name} pid={process.Id}");
+        if (!IsCurrent(info)) return;
+        if (!info.Observed) GameDisplay.AllowForeground(info.ProcessId);
+        GameStarted?.Invoke(info);
     }
 
-    /// <summary>Last-resort exit watch for processes we cannot get a handle on:
-    /// a PID that no longer exists is the only signal such a game gives.</summary>
-    private void PollForExit(string gameId, int pid)
+    // Do not retry the same denied HasExited query. Only two complete
+    // snapshots without this PID can settle a session; a failed snapshot is
+    // unknown. The session identity also protects a fast relaunch from an
+    // old polling task or a late Exited event.
+    private async Task PollForExit(RunningSessionInfo info)
     {
-        var thread = new System.Threading.Thread(() =>
+        var misses = 0;
+        var lastSeen = DateTime.UtcNow;
+        try
         {
-            try
+            while (IsCurrent(info))
             {
-                while (true)
-                {
-                    System.Threading.Thread.Sleep(2000);
-                    lock (_gate)
-                    {
-                        if (!_sessions.ContainsKey(gameId)) return; // already closed
-                    }
-
-                    Process? probe = null;
-                    try
-                    {
-                        probe = Process.GetProcessById(pid);
-                        if (!probe.HasExited)
-                        {
-                            probe.Dispose();
-                            continue;
-                        }
-                    }
-                    catch
-                    {
-                        // GetProcessById throws once the pid is gone: that is the exit.
-                    }
-                    finally
-                    {
-                        probe?.Dispose();
-                    }
-
-                    Log.Write($"attached process gone {pid} — closing session");
-                    HandleExit(gameId, null);
-                    return;
-                }
+                await Task.Delay(2000).ConfigureAwait(false);
+                if (!IsCurrent(info)) return;
+                var present = ProcessSnapshot.Contains(info.ProcessId);
+                if (present == true) lastSeen = DateTime.UtcNow;
+                misses = present == false ? misses + 1 : 0;
+                if (misses < 2) continue;
+                Log.Write($"game exit confirmed by snapshot pid={info.ProcessId}");
+                // The two missing snapshots confirm the exit. Waiting for that
+                // confirmation, possibly back on the login screen, is not play.
+                SettleSession(info, null, lastSeen);
+                return;
             }
-            catch (Exception ex)
-            {
-                Log.Error("poll exit", ex);
-            }
-        })
+        }
+        catch (Exception ex)
         {
-            IsBackground = true,
-            Name = $"NOVA exit watch {pid}"
-        };
-        thread.Start();
+            Log.Error("poll game exit", ex);
+        }
     }
 
     /// <summary>The host takes the options once, when the session starts. A
@@ -157,6 +155,7 @@ public sealed partial class LauncherService
         Process? process;
         lock (_gate)
         {
+            if (_sessions.TryGetValue(gameId, out var current) && current.Observed) return false;
             _launchOptions.Remove(gameId);
             // A pending client request has no process yet: cancelling it is
             // just dropping the watch, otherwise the button would do nothing.
@@ -296,44 +295,44 @@ public sealed partial class LauncherService
         _pausedSeconds.TryGetValue(gameId, out var total) ? total : 0;
 
     /// <summary>Wall-clock minus the stretches the player was away.</summary>
-    private long EffectiveSeconds(string gameId, DateTime started)
+    private long EffectiveSeconds(string gameId, DateTime started, DateTime ended)
     {
-        var wall = (long)Math.Max(0, (DateTime.UtcNow - started).TotalSeconds);
+        var wall = (long)Math.Max(0, (ended - started).TotalSeconds);
         long paused = 0;
         lock (_gate)
         {
             paused = PausedTotal(gameId);
             if (_idleSince.TryGetValue(gameId, out var open))
-                paused += (long)(DateTime.UtcNow - open).TotalSeconds;
+                paused += (long)Math.Max(0, (ended - open).TotalSeconds);
             _pausedSeconds.Remove(gameId);
             _idleSince.Remove(gameId);
         }
         return Math.Max(0, wall - paused);
     }
 
-    private void HandleExit(string gameId, Process? process)
+    private void HandleExit(RunningSessionInfo info, Process? process) =>
+        SettleSession(info, process, DateTime.UtcNow);
+
+    private void SettleSession(RunningSessionInfo info, Process? process, DateTime ended)
     {
-        RunningSessionInfo info;
+        var gameId = info.GameId;
+        Process? tracked;
         DateTime started;
         lock (_gate)
         {
-            if (!_sessions.TryGetValue(gameId, out info!)) return;
-            // A null process comes from the PID poll (protected games); the
-            // session id already identifies the run, so the pid check is only
-            // meaningful when we actually have the process.
-            if (!_processes.TryGetValue(gameId, out var tracked)) return;
-            if (process != null && tracked.Id != process.Id) return;
+            if (!_sessions.TryGetValue(gameId, out var current) || current.SessionId != info.SessionId) return;
+            _launchOptions.Remove(gameId);
             _sessions.Remove(gameId);
+            _processes.TryGetValue(gameId, out tracked);
             _processes.Remove(gameId);
             if (!_sessionStarts.TryGetValue(gameId, out started)) started = DateTime.UtcNow;
             _sessionStarts.Remove(gameId);
         }
 
-        // Clean up detached servers only. The player's own login launcher is
-        // left open — closing it is the player's decision, not ours.
-        KillLauncherTree(gameId, preserveLauncher: true);
-
-        var seconds = EffectiveSeconds(gameId, started);
+        // Freeze playtime before any cleanup. An observed game has no owned
+        // process tree; its login and helpers belong to the player.
+        var seconds = EffectiveSeconds(gameId, started, ended);
+        if (!info.Observed) KillLauncherTree(gameId, preserveLauncher: true);
         var crashed = false;
         if (process != null)
         {
@@ -349,16 +348,17 @@ public sealed partial class LauncherService
             }
         }
 
+        tracked?.Dispose();
         var game = _store.Find(gameId);
         if (game != null && seconds > 0)
         {
             game.PlaytimeSeconds += seconds;
-            game.LastPlayedUtc = DateTime.UtcNow.ToString("o");
+            game.LastPlayedUtc = ended.ToString("o");
             game.Sessions ??= new List<PlaySession>();
             game.Sessions.Add(new PlaySession
             {
                 StartedUtc = started.ToUniversalTime().ToString("o"),
-                EndedUtc = DateTime.UtcNow.ToString("o"),
+                EndedUtc = ended.ToString("o"),
                 Seconds = seconds,
                 Crashed = crashed
             });

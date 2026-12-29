@@ -43,6 +43,8 @@ public sealed partial class LauncherService
         {
             if (_sessions.ContainsKey(game.Id))
                 return new LaunchResult(false, "游戏已经在运行", _sessions[game.Id].SessionId, game.Id);
+            if (_pendingLauncher.Contains(game.Id))
+                return new LaunchResult(false, "已在等待游戏启动，请切到游戏启动器继续。", null, game.Id);
             _launchOptions[game.Id] = resolved;
         }
 
@@ -63,25 +65,30 @@ public sealed partial class LauncherService
             // The body may already be running from a session we do not track
             // (launcher or app restart): take it over instead of starting the
             // launcher a second time.
-            var running = FindBodyProcess(game, new HashSet<int>(), DateTime.UtcNow - TimeSpan.FromHours(1));
+            // Snapshot BEFORE starting the launcher. A fast child must not
+            // end up in its own ignore list. An old DNF.exe from a different
+            // installation is never enough evidence to skip this launcher.
+            var snapshot = ProcessSnapshot.Read();
+            var before = BodyProcesses(game, snapshot);
+            var running = FindBodyProcess(game, before, null, DateTime.UtcNow);
             if (running != null)
             {
-                AttachProcess(game, running);
-                Log.Write($"launcher body takeover {game.Name} pid={running.Id}");
-                return new LaunchResult(true, null, null, game.Id, true, "游戏本体已在运行，已接管计时与缩放。");
+                var info = AttachProcess(game, running)!;
+                Log.Write($"launcher body takeover {game.Name} pid={info.ProcessId}");
+                return new LaunchResult(true, null, info.SessionId, game.Id);
             }
 
-            lock (_gate)
+            // A click can beat the first presence event after a cold start.
+            // Reuse the existing login without creating a second cleanup scope.
+            var existing = snapshot == null ? 0 : FindLauncherPid(game, LauncherGames(), snapshot);
+            if (existing > 0)
             {
-                if (_pendingLauncher.Contains(game.Id))
-                    return new LaunchResult(false, "正在等待游戏本体进程…", null, game.Id);
-                _pendingLauncher.Add(game.Id);
+                lock (_gate) _launchOptions.Remove(game.Id);
+                GameDisplay.TryPresentLauncher(existing);
+                return new LaunchResult(true, null, null, game.Id, true, "请在已打开的游戏启动器中继续");
             }
 
-            game.LastPlayedUtc = DateTime.UtcNow.ToString("o");
-            game.LaunchCount += 1;
-            _store.Save();
-
+            var known = before == null ? null : new HashSet<int>(before.Select(p => p.Pid));
             var launcherDir = Path.GetDirectoryName(game.LauncherPath) ?? "";
             var scope = new LauncherTreeScope
             {
@@ -89,8 +96,15 @@ public sealed partial class LauncherService
                 LauncherPath = game.LauncherPath ?? "",
                 Preexisting = new HashSet<int>(ProcessIdsUnder(launcherDir))
             };
-            lock (_gate) _launcherTreeScopes[game.Id] = scope;
+            lock (_gate)
+            {
+                if (!_pendingLauncher.Add(game.Id))
+                    return new LaunchResult(false, "已在等待游戏启动，请切到游戏启动器继续。", null, game.Id);
+                _launcherTreeScopes[game.Id] = scope;
+            }
 
+            var launcherPid = 0;
+            var started = DateTime.UtcNow;
             try
             {
                 var launcherStart = new ProcessStartInfo
@@ -102,7 +116,9 @@ public sealed partial class LauncherService
                 using var launcherProcess = Process.Start(launcherStart);
                 if (launcherProcess != null)
                 {
-                    lock (_gate) _launcherTreePids[game.Id] = launcherProcess.Id;
+                    launcherPid = launcherProcess.Id;
+                    GameDisplay.AllowForeground(launcherPid);
+                    lock (_gate) _launcherTreePids[game.Id] = launcherPid;
                     // Bind the launcher and everything it spawns to one job, so
                     // a wrapper that exits after handing its window to a second
                     // exe is not mistaken for a closed launcher.
@@ -118,13 +134,16 @@ public sealed partial class LauncherService
                     _pendingLauncher.Remove(game.Id);
                     _launchOptions.Remove(game.Id);
                     _launcherTreeScopes.Remove(game.Id);
+                    _launcherTreePids.Remove(game.Id);
                 }
                 Log.Error($"launch via launcher {game.Name}", ex);
                 return new LaunchResult(false, "无法启动游戏启动器：" + ex.Message, null, game.Id);
             }
 
-            WatchLauncherBody(game);
-            Log.Write($"launched via launcher {game.Name} launcher={game.LauncherPath}");
+            // Login and patch time do not create a play or change recency.
+            Log.Write($"launched via launcher {game.Name} pid={launcherPid} launcher={game.LauncherPath}");
+            WatchLauncherBody(game, scope, known, started, launcherPid);
+            if (launcherPid > 0) LauncherStarted?.Invoke(game.Id, launcherPid);
             return new LaunchResult(true, null, null, game.Id, true, "已启动游戏启动器，等待游戏本体进程…");
         }
 
@@ -149,37 +168,10 @@ public sealed partial class LauncherService
                 return new LaunchResult(false, "系统没有返回进程信息，启动失败", null, game.Id);
             }
 
-            var info = new RunningSessionInfo(
-                Guid.NewGuid().ToString("N"),
-                game.Id,
-                game.Name,
-                game.ExePath,
-                process.Id,
-                DateTime.UtcNow.ToString("o"));
+            // Use the same exit fallback as a game started by its own launcher.
+            var info = AttachProcess(game, process)!;
 
-            process = ReopenFullRights(process);
-
-            lock (_gate)
-            {
-                _processes[game.Id] = process;
-                _sessions[game.Id] = info;
-                _sessionStarts[game.Id] = DateTime.UtcNow;
-            }
-
-            // We still own the foreground; hand it to the game so its window
-            // comes up in front instead of behind the launcher.
-            GameDisplay.AllowForeground(process.Id);
-
-            process.EnableRaisingEvents = true;
-            process.Exited += (_, _) => HandleExit(game.Id, process);
-            if (process.HasExited) HandleExit(game.Id, process);
-
-            game.LastPlayedUtc = DateTime.UtcNow.ToString("o");
-            game.LaunchCount += 1;
-            _store.Save();
-            GameStarted?.Invoke(info);
-
-            Log.Write($"launched {game.Name} pid={process.Id} exe={game.ExePath}");
+            Log.Write($"launched {game.Name} pid={info.ProcessId} exe={game.ExePath}");
             return new LaunchResult(true, null, info.SessionId, game.Id);
         }
         catch (Exception ex)

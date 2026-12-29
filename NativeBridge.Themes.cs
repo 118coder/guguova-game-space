@@ -18,11 +18,13 @@ namespace NovaGameSpace;
 
 public sealed partial class NativeBridge
 {
-    private object ListThemes()
+    private object ListThemes(bool refresh)
     {
         try
         {
-            _themes.Refresh();
+            // The startup worker just seeded and scanned the same catalog.
+            // Explicit refreshes still pick up on-disk edits.
+            if (refresh) _themes.Refresh();
             return new
             {
                 ok = true,

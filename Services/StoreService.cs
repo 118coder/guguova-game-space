@@ -88,12 +88,12 @@ public static class Log
     /// process started. Start-up work is spread over three processes (host,
     /// WebView2 browser, renderer) and this is the only place where the host
     /// side is measured at all — "it feels slow" needs a number to argue with.</summary>
-    public static void Stage(string message)
+    public static void Stage(string message, DateTime? at = null)
     {
         double elapsed;
         try
         {
-            elapsed = (DateTime.Now - StartedAt).TotalMilliseconds;
+            elapsed = ((at ?? DateTime.Now) - StartedAt).TotalMilliseconds;
         }
         catch
         {
@@ -146,6 +146,7 @@ public sealed class StoreService
                         _library.Games ??= new List<GameEntry>();
                         _library.Settings ??= new PlayerSettings();
                         Normalize(_library);
+                    StartupTheme.Remember(_library.Settings.Theme, repair: true);
                     }
                 }
             }
@@ -200,6 +201,7 @@ public sealed class StoreService
                 File.WriteAllText(temp, json);
                 if (File.Exists(AppPaths.LibraryFile)) File.Replace(temp, AppPaths.LibraryFile, null);
                 else File.Move(temp, AppPaths.LibraryFile);
+                StartupTheme.Remember(_library.Settings.Theme);
             }
             catch (Exception ex)
             {

@@ -71,7 +71,6 @@
     state.storage = boot.storage || null;
     state.dataFolder = boot.dataFolder || '';
     state.backupsFolder = boot.backupsFolder || '';
-    state.liveSignature = liveSignature();
     state.version = boot.version || '1.5.3';
     // A package an interrupted upgrade left in updates/ — offered again once
     // the shell is up, never acted on silently.
@@ -82,6 +81,7 @@
     if (hasBridge) setTimeout(() => { call('maybeAutoUpdateCheck'); }, 8000);
     if (els.libSort) els.libSort.value = state.settings.librarySort;
     if (els.profileVersion) els.profileVersion.textContent = `${state.version} · 桌面版`;
+    state.launchers = new Set(boot.launchers || []);
     state.running = new Map();
     (boot.running || []).forEach((session) => state.running.set(session.gameId, session));
 
@@ -94,36 +94,72 @@
       if (firstShelf >= 0) state.index = firstShelf;
     }
 
+    // Compute the baseline only after restoring both live sets and selection.
+    state.liveSignature = liveSignature();
     els.profileName.textContent = state.settings.playername;
     syncAvatarImages();
     els.appearanceDataPath.textContent = state.dataFolder;
     els.appearanceDataPath.title = state.dataFolder;
   }
 
+  // Paint the same image as the native splash while the library and theme
+  // load. Start the actual intro only after handoff, not off screen where
+  // WebView2 can throttle its first animation frames.
+  function prepareStartupCover(art) {
+    if (!hasBridge) return null;
+    const cover = new Image();
+    cover.id = 'startupCover';
+    cover.alt = '';
+    // The host selects from its embedded palette once, before either window.
+    // Old hosts, unknown packages or a missing file keep the original cover.
+    const themed = typeof art?.id === 'string' && /^[a-z]{1,24}$/.test(art.id) && art.id !== 'nova' &&
+      [art.paper, art.frame].every(color => /^#[0-9a-f]{6}$/i.test(color));
+    const fallback = () => {
+      cover.removeAttribute('style');
+      cover.src = 'assets/startup.png';
+    };
+    if (themed) {
+      cover.style.setProperty('--startup-paper', art.paper);
+      cover.style.setProperty('--startup-frame', art.frame);
+      cover.style.padding = '0';
+      cover.src = `assets/startup/${art.id}.png`;
+    } else fallback();
+    document.body.classList.add('native-starting');
+    document.body.append(cover);
+    const painted = new Promise((resolve) => {
+      // A minimized/occluded WebView can suspend animation frames indefinitely.
+      // Never block theme selection or the homeReady fallback on that clock.
+      const timer = setTimeout(resolve, 2500);
+      const afterPaint = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      }));
+      cover.decode().catch(() => {
+        if (!themed) return cover.remove();
+        fallback();
+        return cover.decode().catch(() => cover.remove());
+      }).then(afterPaint);
+    });
+    return { cover, painted };
+  }
+
   async function init() {
     updateClock();
     setInterval(updateClock, 1000);
-    setInterval(refreshLive, 30000);
+    setInterval(() => { syncRunningFromHost(); refreshLive(); }, 30000);
     // The push events can be lost while the window is hidden; waking up is
     // the moment a stale "运行中" would be noticed, so reconcile right away.
     window.addEventListener('focus', syncRunningFromHost);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) syncRunningFromHost();
     });
-    setInterval(() => {
-      if (state.overlay === 'launch') {
-        const game = currentGame();
-        if (game && state.running.has(game.id) && els.launchOverlay.classList.contains('is-ready')) {
-          els.launchStatus.textContent = '游戏正在运行';
-        }
-      }
-    }, 4000);
 
     let boot = null;
     if (hasBridge) {
-      boot = await call('boot');
+      boot = await call('boot', { scope: 'home' });
     }
 
+    const startup = prepareStartupCover(boot?.startupArt);
     if (boot && boot.ok !== false) {
       applyBoot(boot);
     } else {
@@ -135,6 +171,7 @@
     applyLayout(state.settings.layout, { silent: true });
     buildBackdrop();
     buildRail();
+    updateRail();
     buildAppearanceSwitcher();
     bindEvents();
     bindKeyboard();
@@ -202,12 +239,25 @@
 
     // A slow stylesheet or sound may delay the opening, never change its preset.
     // Older hosts omit themeIntro, so use the manifest once the list is available.
-    Promise.race([
+    const themeGate = Promise.race([
       themesReady,
       new Promise((resolve) => setTimeout(resolve, 2500))
-    ]).then(() => {
+    ]);
+    Promise.all([themeGate, startup?.painted]).then(async () => {
+      if (startup) {
+        // Let the host move the live surface into view before starting the
+        // animation clock. Older hosts need not understand this message.
+        await Promise.race([call('shellFrame'), new Promise((resolve) => setTimeout(resolve, 500))]);
+        document.body.classList.remove('native-starting');
+        startup.cover.classList.add('is-leaving');
+        startup.cover.addEventListener('animationend', () => startup.cover.remove(), { once: true });
+        // Reduced motion and custom themes may suppress animationend.
+        setTimeout(() => startup.cover.remove(), 500);
+      }
       if (!window.NovaIntro || (state.system && state.system.tier === 'safe')) {
+        document.getElementById('introOverlay')?.remove();
         document.body.classList.add('is-booted');
+        if (hasBridge) call('homeReady');
         setTimeout(maybeAskFirstRun, 620);
         return;
       }
@@ -216,6 +266,7 @@
       const played = window.NovaIntro.play({ intro: preset });
       audio.boot();
       played.then(() => {
+        if (hasBridge) call('homeReady');
         // Skip or natural end: fade whatever is left of the sequence.
         audio.stopLong('boot', 0.3);
         ensureActiveTileVisible();

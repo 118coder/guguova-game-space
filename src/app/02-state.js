@@ -12,6 +12,7 @@
   const state = {
     games: [],
     running: new Map(),
+    launchers: new Set(), // Login windows only; never sessions or kill targets.
     settings: {
       playername: '玩家',
       avatarFile: null,
@@ -66,7 +67,6 @@
     magpie: null,
     engineOptions: null,
     fullscreen: false,
-    launchHandoffScheduled: false,
     developerMode: false,
     developerModeEnv: false,
     index: 0,
@@ -79,8 +79,8 @@
     lastFocus: null,
     toastTimer: null,
     launchTimers: [],
-    // Set while the Steam client owns a launch and no process has appeared yet.
-    launchPendingId: null,
+    // Identifies the visible attempt, not the lifetime of the game or login window.
+    launchAttempt: null,
     manageOpen: false,
     manageCollapsed: false,
     liveSignature: '',

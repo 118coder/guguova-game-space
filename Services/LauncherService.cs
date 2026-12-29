@@ -47,8 +47,8 @@ public sealed partial class LauncherService
     /// <summary>Job object holding the launcher tree of a pending separated
     /// launch. Portable launchers hand their window to a second exe and exit,
     /// so an empty job — not a dead pid — is what "the launcher was closed"
-    /// looks like. Absent when the OS refused the handle: the wait then keeps
-    /// its full budget rather than guessing.</summary>
+    /// looks like. If the OS refuses the handle, a snapshot can release the
+    /// wait after the launcher and its observed children are gone.</summary>
     private readonly Dictionary<string, LauncherJob> _launcherJobs = new();
 
     private sealed class LauncherTreeScope
@@ -66,6 +66,8 @@ public sealed partial class LauncherService
     private System.Threading.Timer? _idleTimer;
     private readonly object _gate = new();
 
+    // A login/patch window is not a game session: no scaling or playtime yet.
+    public event Action<string, int>? LauncherStarted;
     public event Action<RunningSessionInfo>? GameStarted;
     public event Action<RunningSessionInfo, bool, long>? GameExited; // info, crashed, seconds
 
@@ -82,6 +84,22 @@ public sealed partial class LauncherService
         {
             lock (_gate) return _sessions.Values.ToList();
         }
+    }
+
+    public bool IsCurrent(RunningSessionInfo info)
+    {
+        lock (_gate) return _sessions.TryGetValue(info.GameId, out var current) && current.SessionId == info.SessionId;
+    }
+
+    public bool IsWaitingForLauncher(string gameId, int pid)
+    {
+        lock (_gate) return _pendingLauncher.Contains(gameId) &&
+            _launcherTreePids.TryGetValue(gameId, out var current) && current == pid;
+    }
+
+    public bool HasActiveDisplay
+    {
+        get { lock (_gate) return _sessions.Values.Any(s => !s.Observed) || _pendingLauncher.Count != 0; }
     }
 
     public bool IsRunning(string gameId)

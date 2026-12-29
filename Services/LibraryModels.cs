@@ -258,7 +258,12 @@ public sealed record RunningSessionInfo(
     string GameName,
     string ExePath,
     int ProcessId,
-    string StartedUtc);
+    string StartedUtc)
+{
+    public int LaunchCount { get; init; }
+    // Discovered under an existing login, not launched by this application.
+    public bool Observed { get; init; }
+}
 
 public sealed record GamePayload(
     string Id,

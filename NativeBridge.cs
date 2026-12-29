@@ -77,10 +77,12 @@ public sealed partial class NativeBridge
             Log.Error("host mapping", ex);
         }
 
+        _launcher.LaunchersChanged += ids => Notify("launcher-state", ids);
+        _launcher.LauncherStarted += PresentLauncherWindow;
         _launcher.GameStarted += info =>
         {
             Notify("session-started", info);
-            PresentGameWindow(info, _launcher.TakeLaunchOptions(info.GameId), _store.Library.Settings);
+            if (!info.Observed) PresentGameWindow(info, _launcher.TakeLaunchOptions(info.GameId), _store.Library.Settings);
         };
         _launcher.GameExited += (info, crashed, seconds) =>
         {
@@ -93,9 +95,9 @@ public sealed partial class NativeBridge
                 seconds,
                 playtimeSeconds = _store.Find(info.GameId)?.PlaytimeSeconds ?? 0
             });
-            if (_launcher.Running.Count == 0)
+            if (!info.Observed && !_launcher.HasActiveDisplay)
             {
-                DoWindow(window => window.EndGameSession());
+                RestoreAfterLaunch();
                 // The engine is opt-in per launch, so it should not linger.
                 Task.Run(() => ScalingEngine.ReleaseIfAutoStarted());
             }
@@ -131,12 +133,17 @@ public sealed partial class NativeBridge
         // The client accepted the request but never spawned the game: usually
         // a login screen or an update, so the message says that instead of
         // blaming the executable path.
-        _launcher.GameFailed += (gameId, message) => Notify("session-failed", new
+        _launcher.GameFailed += (gameId, message) =>
         {
-            gameId,
-            gameName = _store.Find(gameId)?.Name ?? "",
-            error = message
-        });
+            RestoreAfterLaunch();
+            Notify("session-failed", new
+            {
+                gameId,
+                gameName = _store.Find(gameId)?.Name ?? "",
+                error = message
+            });
+        };
+        _launcher.StartLauncherMonitor();
     }
 
     public void Notify(string type, object payload)
@@ -189,11 +196,14 @@ public sealed partial class NativeBridge
 
             object? result = method switch
             {
-                "boot" => BuildBootPayload(),
+                "boot" => BuildBootPayload(GetString(args, "scope") == "home"),
+                "shellFrame" => DoWindow(w => w.PresentShell()),
+                "homeReady" => RecordHomeReady(),
                 "saveSettings" => SaveSettings(args),
                 "setAvatar" => SetAvatar(args),
                 "clearAvatar" => ClearAvatar(),
                 "launch" => LaunchGame(args),
+                "focusLauncher" => FocusLauncher(args),
                 "steamStatus" => SteamStatus(args),
                 "startupState" => StartupState(),
                 "setStartup" => SetStartup(args),
@@ -208,6 +218,9 @@ public sealed partial class NativeBridge
                 "saveEngineOptions" => SaveEngineOptions(args),
                 "openMagpie" => OpenMagpie(),
                 "stop" => StopGame(args),
+                "getRunning" when args.ValueKind == JsonValueKind.Object &&
+                    args.TryGetProperty("includeLaunchers", out var include) && include.ValueKind == JsonValueKind.True
+                    => new { running = _launcher.Running, launchers = _launcher.OpenLaunchers },
                 "getRunning" => _launcher.Running,
                 "syncSteamPlaytime" => SyncSteamPlaytime(),
                 "scanLibrary" => ScanLibrary(),
@@ -245,7 +258,7 @@ public sealed partial class NativeBridge
                 "toggleFullscreen" => DoWindow(w => w.ToggleFullscreen()),
                 "setFullscreen" => SetFullscreen(args),
                 "fullscreenState" => GetFullscreenState(),
-                "listThemes" => ListThemes(),
+                "listThemes" => ListThemes(refresh: GetString(args, "scope") != "startup"),
                 "removeTheme" => RemoveTheme(args),
                 "openThemesFolder" => OpenThemesFolder(),
                 "setTheme" => SetTheme(args),
@@ -284,8 +297,20 @@ public sealed partial class NativeBridge
         return new { ok = true };
     }
 
-    private object BuildBootPayload()
+    private bool _homeReady;
+
+    private object RecordHomeReady()
     {
+        // A cached older page or a minimized renderer can miss the paint message.
+        if (System.Windows.Application.Current?.MainWindow is MainWindow window) window.PresentShell();
+        if (!_homeReady) Log.Stage("home interactive");
+        _homeReady = true;
+        return new { ok = true };
+    }
+
+    private object BuildBootPayload(bool homeOnly)
+    {
+        if (homeOnly) Log.Stage("home data requested");
         _store.EnsurePlayerIdentity();
         var library = _store.Library;
         var developerMode = _store.DeveloperMode;
@@ -310,17 +335,22 @@ public sealed partial class NativeBridge
             elevated = IsElevated(),
             currentGameId = current?.Id,
             settings = library.Settings,
+            // Use the very same selection as the first HWND, not the animation preset.
+            startupArt = homeOnly ? StartupTheme.Current.Cover : null,
             // The theme list, styles and audio can finish after the opening deadline.
             themeIntro = _themes.GetActive(library.Settings.Theme) is { Ok: true } theme ? theme.Intro : null,
             // The first-run import prompt is a product decision, not a setting:
             // it shows once, then the flag lives next to the rest of the store.
             firstRun = !library.Settings.FirstRunDone,
-            games = visible.Select(ToPayload).ToList(),
+            games = visible.Select(game => ToPayload(game, inspect: !homeOnly)).ToList(),
             running = _launcher.Running,
-            stats = _store.BuildStats(developerMode),
-            storage = _store.BuildStorage(),
+            launchers = _launcher.OpenLaunchers,
+            // The settings view already requests getStats when opened. Do not
+            // walk the media tree and every past session on the first frame.
+            stats = homeOnly ? null : _store.BuildStats(developerMode),
+            storage = homeOnly ? null : _store.BuildStorage(),
             system = SystemProfile.Detect(library.Settings.CompatibilityTier),
-            steamRoot = GameScanner.FindSteamRoot(),
+            steamRoot = homeOnly ? null : GameScanner.FindSteamRoot(),
             // A package left behind by an interrupted swap is the only memory
             // of that upgrade: hand it to the page so the update panel can
             // offer it again (§1.41.5).

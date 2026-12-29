@@ -5453,3 +5453,34 @@ html.reduce-motion .intro-ar-sub {
 .intro:not([data-intro]) > *,
 .intro:not([data-intro])::before,
 .intro:not([data-intro])::after { display: none; }
+
+/* Share the embedded WPF artwork during the handoff. Many presets deliberately
+   start at zero opacity. Fade through that frame without delaying playback. */
+body.native-starting .intro:not(.is-playing) { animation: none; }
+#startupCover {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  /* Match the native shell: never crop the wordmark on a wide or tall display.
+     The corners belong to the window, not the aspect ratio of the artwork. */
+  box-sizing: border-box;
+  padding: 56px;
+  object-fit: contain;
+  pointer-events: none;
+  --frame-line: linear-gradient(var(--startup-frame, #776847) 0 0);
+  background:
+    var(--frame-line) left 32px top 32px / 24px 1px no-repeat,
+    var(--frame-line) left 32px top 32px / 1px 24px no-repeat,
+    var(--frame-line) right 32px top 32px / 24px 1px no-repeat,
+    var(--frame-line) right 32px top 32px / 1px 24px no-repeat,
+    var(--frame-line) left 32px bottom 32px / 24px 1px no-repeat,
+    var(--frame-line) left 32px bottom 32px / 1px 24px no-repeat,
+    var(--frame-line) right 32px bottom 32px / 24px 1px no-repeat,
+    var(--frame-line) right 32px bottom 32px / 1px 24px no-repeat,
+    var(--startup-paper, #080806);
+}
+#startupCover.is-leaving { animation: startupHandoff 360ms ease-in both; }
+@keyframes startupHandoff { to { opacity: 0; } }

@@ -1,0 +1,15 @@
+# theme      paper   frame   accent  ink
+nova         080806  776847  5ED9C6  FBF4E3
+aurum        050807  907242  E2BA73  F5E6C9
+broadcast    0E0D0E  817C77  F2EFE7  F2EFE7
+codex        0D0906  876537  DCBB77  F0DFC0
+dusk         15121F  B68869  F0B175  FBF0DC
+endfield     F4F4F2  161616  161616  161616
+grimoire     0D0C08  91836C  D9C5A0  F5E9D3
+mnemo        EFECF5  867A9D  A22E51  211D31
+nightflight  04090F  708337  DAFF45  EDF3F8
+riot         090909  973A34  FF6255  F2EFE7
+riso         F3EFDF  3842BA  2932AD  18172C
+steam        0C0E11  346386  52BBF3  F2F6FA
+summer       FFFFFF  007ACE  0068B7  101821
+zerohour     0A0B0F  88A533  C9F73A  F1EFE7
