@@ -224,6 +224,9 @@
   }
 
   function buildBackdrop() {
+    // A previous game's pending image load must not reappear after hiding it.
+    backdropToken += 1;
+    activeLayer = 0;
     els.sceneStack.innerHTML = '';
     backdropLayers.length = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -238,7 +241,7 @@
       backdropLayers.push(layer);
     }
     if (backdropLayers[0]) backdropLayers[0].classList.add('is-active');
-    const game = currentGame();
+    const game = stageGame();
     publishHeroVar(game);
     const image = $('img', backdropLayers[0]);
     if (image) {

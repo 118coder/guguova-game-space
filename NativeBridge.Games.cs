@@ -407,12 +407,6 @@ public sealed partial class NativeBridge
                     return new { ok = false, error = "第二游戏程序不存在" };
                 game.ExePath2 = exePath2?.Trim() ?? "";
             }
-            if (args.TryGetProperty("hidden", out var hiddenProp)
-                && hiddenProp.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                game.Hidden = hiddenProp.GetBoolean();
-            }
-
             var image = GetPath(args, "imagePath");
             if (!string.IsNullOrWhiteSpace(image))
             {
@@ -432,7 +426,13 @@ public sealed partial class NativeBridge
                 ApplyMedia(game, null);
             }
 
-            _store.Save();
+            if (args.TryGetProperty("hidden", out var hiddenProp)
+                && hiddenProp.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                if (!_store.TrySetHidden(game, hiddenProp.GetBoolean()))
+                    return new { ok = false, error = "无法保存隐藏设置，请检查游戏库能否写入" };
+            }
+            else _store.Save();
             return new { ok = true, game = ToPayload(game) };
         }
         catch (Exception ex)

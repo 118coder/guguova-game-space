@@ -61,7 +61,7 @@
     /* The detail sheet is already that game's page: an entry that reopens the
        same sheet can only be a dead no-op, so it is left out there. */
     const inDetails = state.overlay === 'details';
-    const gameForMenu = scopedGame || (inLibrary ? null : currentGame());
+    const gameForMenu = scopedGame || (inLibrary ? null : stageGame());
 
     const theme = window.NovaTheme && window.NovaTheme.find(state.theme);
     items.push({ label: theme ? `界面主题 · ${theme.name}` : '界面主题', icon: 'spark', action: openAppearance });
@@ -95,6 +95,14 @@
     items.push({ separator: true });
     items.push({ label: state.fullscreen ? '退出全屏' : '全屏', key: 'F', icon: 'fullscreen', action: () => toggleFullscreen() });
     items.push({ label: '睡眠模式', icon: 'moon', action: enterSleep });
+    if (inLibrary && !state.overlay && libCard && scopedGame) {
+      const { id, hidden } = scopedGame;
+      items.push({
+        label: hidden ? '取消隐藏' : '隐藏游戏',
+        icon: hidden ? 'eye' : 'eye-off',
+        action: () => setGameHidden(id, !hidden)
+      });
+    }
     items.push({ separator: true });
     items.push({ label: '打开数据文件夹', icon: 'folder', action: () => call('openDataFolder') });
     return items;
@@ -175,6 +183,7 @@
 
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         closeContextMenu();
         return;
       }

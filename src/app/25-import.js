@@ -578,10 +578,11 @@
        soon as the sheet closed (user report). Only the backdrop waits, because
        repainting it under an open sheet is wasted work. */
     renderHero(game, false);
-    if (game && !state.overlay) {
-      // Editing can change hero framing without changing the image URL,
-      // so re-apply the crop on the background layer too.
-      setBackdrop(game);
+    if (!state.overlay) {
+      applyAccent(game);
+      // The last hidden game must also leave the background and theme art.
+      if (game) setBackdrop(game);
+      else buildBackdrop();
     }
     document.body.classList.toggle('is-empty', shelfCount() === 0);
     if (state.view === 'library') renderLibrary();

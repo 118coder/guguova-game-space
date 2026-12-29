@@ -27,7 +27,13 @@ internal sealed class StartupTheme
         Ink = "#" + ink;
     }
 
-    internal object? Cover => Id == Default.Id ? null : new { id = Id, paper = Paper, frame = Frame };
+    // The full folder build serves the PNG masters. The single-file build
+    // serves the smaller of JPEG and PNG from the extracted web root.
+    internal object? Cover => Id == Default.Id ? null : new
+    {
+        id = Id, paper = Paper, frame = Frame,
+        jpeg = File.Exists(Path.Combine(AppPaths.WebRoot, "assets", "startup", Id + ".jpg"))
+    };
     private static string HintPath => Path.Combine(AppPaths.Root, "startup-theme.txt");
 
     // A replaced/restored library invalidates the tiny mirror, including when
