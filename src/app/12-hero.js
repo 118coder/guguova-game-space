@@ -9,6 +9,14 @@
      HERO
      ============================================================ */
 
+  function launcherOnly(game) {
+    return !!game && state.launchers.has(game.id) && !state.running.has(game.id);
+  }
+
+  function isActiveGame(game) {
+    return !!game && (state.running.has(game.id) || state.launchers.has(game.id));
+  }
+
   function progressInfo(game) {
     if (!game) {
       return { pct: 0, pctText: '—', title: '没有游戏', sub: '按 A 导入或添加', icon: 'clock' };
@@ -24,6 +32,10 @@
         sub: minutes < 1 ? '刚刚启动' : `已运行 ${minutes} 分钟`,
         icon: 'stop'
       };
+    }
+    if (launcherOnly(game)) {
+      return { pct: playtimePct(game.playtimeSeconds), pctText: '未计时', title: '启动器运行中',
+        sub: '进入游戏后开始计时', icon: 'clock' };
     }
     if (!game.exists) {
       return { pct: 0, pctText: '缺失', title: '找不到游戏程序', sub: '在管理面板中重新指定路径', icon: 'alert' };
@@ -46,6 +58,7 @@
     if (state.running.has(game.id)) {
       return { label: '运行中', dim: '游戏已启动' };
     }
+    if (launcherOnly(game)) return { label: '运行中', dim: '启动器已打开，未计时' };
     if (!game.exists) {
       return { label: '找不到程序', dim: '文件被移动或删除' };
     }
@@ -134,10 +147,19 @@
       const minutes = Math.max(0, Math.floor((Date.now() - started) / 60000));
       els.questKicker.textContent = '运行中';
       els.questTitle.textContent = `正在游玩 ${shortName(game)}`;
-      els.questDesc.textContent = '打开游戏管理可以结束进程';
+      els.questDesc.textContent = session.observed ? '已识别从启动器打开的游戏' : '打开游戏管理可以结束进程';
       els.questPct.textContent = minutes < 1 ? '刚刚' : `${minutes} 分钟`;
       els.questMeta.textContent = '计时中';
       els.questFill.style.width = '100%';
+      return;
+    }
+    if (launcherOnly(game)) {
+      els.questKicker.textContent = '运行中';
+      els.questTitle.textContent = '启动器已打开';
+      els.questDesc.textContent = '进入游戏后开始计时';
+      els.questPct.textContent = formatHoursShort(game.playtimeSeconds);
+      els.questMeta.textContent = '未计时';
+      els.questFill.style.width = info.pct + '%';
       return;
     }
     els.questKicker.textContent = isPlatformGame(game) ? `${sourceLabel(game)} 游戏库` : '游戏';
@@ -278,7 +300,7 @@
       tile.setAttribute('aria-current', active ? 'true' : 'false');
 
       let badge = '';
-      if (state.running.has(game.id)) badge = '<span class="tile-badge live">运行中</span>';
+      if (isActiveGame(game)) badge = '<span class="tile-badge live">运行中</span>';
       else if (!game.exists) badge = '<span class="tile-badge offline">程序缺失</span>';
       else if (isPlatformGame(game)) badge = `<span class="tile-badge">${esc(platformShort(game))}</span>`;
       const badges = $('.tile-badges', tile);
@@ -294,7 +316,7 @@
       }
 
       const sub = $('.tile-sub', tile);
-      if (sub) sub.textContent = state.running.has(game.id) ? '运行中' : formatHoursShort(game.playtimeSeconds);
+      if (sub) sub.textContent = isActiveGame(game) ? '运行中' : formatHoursShort(game.playtimeSeconds);
     });
   }
 

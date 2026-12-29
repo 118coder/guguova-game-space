@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <StartupObject>NovaGameSpace.Services.StartupScreen</StartupObject>
     <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -22,6 +23,13 @@
     <Company>NOVA</Company>
     <Copyright>NOVA</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\src\assets\startup.png" LogicalName="NOVA.Startup.png" />
+    <EmbeddedResource Include="..\build\startup-card.png" LogicalName="NOVA.Startup.Card.png" />
+    <EmbeddedResource Include="..\build\startup\palette.txt" LogicalName="NOVA.Startup.Palette" />
+    <EmbeddedResource Include="..\build\startup\*.card.png" WithCulture="false" LogicalName="NOVA.Startup.%(Filename)%(Extension)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.1774.30" GeneratePathProperty="true" />
@@ -67,6 +75,21 @@
     <EmbeddedResource Include="embedded\engine.zip" LogicalName="NOVA.Engine.zip" Condition="Exists('embedded\engine.zip')" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" LogicalName="NOVA.WebView2Loader.dll" />
   </ItemGroup>
+
+  <!-- Cache identity belongs to the build. Do not page both zip files back
+       into memory on every first launch after Windows starts. -->
+  <Target Name="StampEmbeddedPayloads" BeforeTargets="GetAssemblyAttributes">
+    <GetFileHash Files="embedded\assets.zip" Algorithm="SHA256" Condition="Exists('embedded\assets.zip')">
+      <Output TaskParameter="Hash" PropertyName="NovaAssetsHash" />
+    </GetFileHash>
+    <GetFileHash Files="embedded\engine.zip" Algorithm="SHA256" Condition="Exists('embedded\engine.zip')">
+      <Output TaskParameter="Hash" PropertyName="NovaEngineHash" />
+    </GetFileHash>
+    <ItemGroup>
+      <AssemblyMetadata Include="NOVA.Assets.zip" Value="$(NovaAssetsHash)" Condition="'$(NovaAssetsHash)' != ''" />
+      <AssemblyMetadata Include="NOVA.Engine.zip" Value="$(NovaEngineHash)" Condition="'$(NovaEngineHash)' != ''" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="StageCosturaNative" BeforeTargets="CoreCompile">
     <MakeDir Directories="$(MSBuildProjectDirectory)\costura64" />

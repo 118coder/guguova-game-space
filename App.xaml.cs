@@ -10,36 +10,16 @@ namespace NovaGameSpace;
 
 public sealed partial class App : System.Windows.Application
 {
-    // A throwaway data root (NOVA_DATA_ROOT) is a separate profile, so it also
-    // needs its own single-instance lock: otherwise a smoke test forwarded its
-    // activation to the player's running launcher and never showed a window.
-    private static readonly string InstanceMutexId = @"Local\GUGUOVA.GameSpace.SingleInstance" + ProfileSuffix();
-    private static readonly string ActivateEventId = @"Local\GUGUOVA.GameSpace.Activate" + ProfileSuffix();
-
-    private static string ProfileSuffix()
-    {
-        var over = Environment.GetEnvironmentVariable("NOVA_DATA_ROOT");
-        if (string.IsNullOrWhiteSpace(over)) return "";
-        // Names must stay short and free of backslashes for the kernel objects.
-        var hash = 17;
-        foreach (var ch in over.Trim().ToLowerInvariant())
-            unchecked { hash = hash * 31 + ch; }
-        return "." + Math.Abs(hash).ToString("x8");
-    }
-
     private Mutex? _instanceMutex;
     private EventWaitHandle? _activateEvent;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Leave App.xaml empty so the generated entry point can skip parsing
+        // a resource dictionary before checking ownership / starting disk I/O.
+        ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
         base.OnStartup(e);
         AppPaths.Ensure();
-
-        // The legacy single-exe payload is no longer unpacked here. It used to
-        // run before the window existed, so a first launch (or any launch after
-        // an update) sat on an invisible process for seconds while ~20 MB of
-        // assets and engine binaries were written. MainWindow unpacks it behind
-        // the splash instead — a window in ~200 ms beats a faster unpack.
 
         // Only one process may own the WebView2 user-data folder. Two launches
         // of the SAME build are the common case (double-clicking the icon while
@@ -53,12 +33,26 @@ public sealed partial class App : System.Windows.Application
         }
 
         WriteInstancePid();
-        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventId);
+        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, StartupScreen.ActivationId);
         StartActivationListener();
 
         Log.Stage("app start");
+#if NETFRAMEWORK
+        // Replay the CLR's method list on a spare core during a real cold
+        // start, not on tray activation. This is optional, not an app service.
+        try
+        {
+            if (Environment.ProcessorCount > 1)
+            {
+                System.Runtime.ProfileOptimization.SetProfileRoot(NovaGameSpace.MainWindow.CacheRoot());
+                System.Runtime.ProfileOptimization.StartProfile("GUGUOVA.startup.profile");
+            }
+        }
+        catch (Exception ex) { Log.Error("startup profile unavailable", ex); }
+#endif
         var window = new MainWindow();
         MainWindow = window;
+        window.ContentRendered += StartupScreen.OnContentRendered;
         window.Show();
         Log.Stage("window shown");
     }
@@ -122,12 +116,12 @@ public sealed partial class App : System.Windows.Application
         Mutex mutex;
         try
         {
-            mutex = Mutex.OpenExisting(InstanceMutexId);
+            mutex = Mutex.OpenExisting(StartupScreen.InstanceId);
         }
         catch (WaitHandleCannotBeOpenedException)
         {
             // Nobody owns it (yet): create it already owned by us.
-            _instanceMutex = new Mutex(true, InstanceMutexId, out _);
+            _instanceMutex = new Mutex(true, StartupScreen.InstanceId, out _);
             return true;
         }
         catch (Exception ex)
@@ -238,7 +232,7 @@ public sealed partial class App : System.Windows.Application
         try
         {
             if (pid > 0) AllowSetForegroundWindow(pid);
-            if (!EventWaitHandle.TryOpenExisting(ActivateEventId, out var existing)) return false;
+            if (!EventWaitHandle.TryOpenExisting(StartupScreen.ActivationId, out var existing)) return false;
             existing.Set();
             existing.Dispose();
             return true;

@@ -80,6 +80,43 @@ public static class GameDisplay
         try { AllowSetForegroundWindow(pid); } catch { }
     }
 
+    // Polling for a login must never bring a window to the foreground.
+    internal static bool HasLauncherWindow(int pid) => FindLauncherWindow(pid) != IntPtr.Zero;
+
+    private static IntPtr FindLauncherWindow(int pid)
+    {
+        var window = FindMainWindow(pid);
+        if (window != IntPtr.Zero) return window;
+        // Minimized windows may have an iconic rectangle smaller than the
+        // minimum game size. Do not relax the game/scaling window filter.
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            var iconic = process.MainWindowHandle;
+            return iconic != IntPtr.Zero && IsIconic(iconic) ? iconic : IntPtr.Zero;
+        }
+        catch { return IntPtr.Zero; }
+    }
+
+    // A login window needs a light hand-off, not the game's scaling or
+    // focus retries. Null means the launcher has not created a window yet.
+    public static bool? TryPresentLauncher(int pid)
+    {
+        if (pid <= 0) return null;
+        var window = FindLauncherWindow(pid);
+        if (window == IntPtr.Zero) window = FindMainWindow(ProcessFamily(pid));
+        if (window == IntPtr.Zero) return null;
+        if (ForegroundBelongsTo(window)) return true;
+
+        // Do not pull the player back if they have switched to another app.
+        using var self = Process.GetCurrentProcess();
+        GetWindowThreadProcessId(GetForegroundWindow(), out var foregroundPid);
+        if (foregroundPid != self.Id) return false;
+        if (IsIconic(window)) ShowWindowAsync(window, SwRestore);
+        SetForegroundWindow(window);
+        return ForegroundBelongsTo(window);
+    }
+
     /// <summary>Native-mode hotkey: fills the foreground running game (or the
     /// newest session), or restores it if it was already filled.</summary>
     public static (bool On, int Pid)? ToggleBorderlessForSessions(IEnumerable<int> pids)
@@ -451,9 +488,12 @@ public static class GameDisplay
             using var process = Process.GetProcessById(pid);
             return !process.HasExited;
         }
+        catch (ArgumentException) { return false; } // PID no longer exists
         catch
         {
-            return false;
+            // We already found a window in this family. A denied handle is
+            // not an exit, here or in the post-launch scaling watcher.
+            return ProcessSnapshot.Contains(pid) != false;
         }
     }
 
@@ -899,6 +939,9 @@ public static class GameDisplay
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr window, int command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr window, int command);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr window, out Rect rect);

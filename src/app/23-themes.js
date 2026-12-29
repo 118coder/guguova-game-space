@@ -314,13 +314,14 @@
 
     // The host remembers the active theme; apply it before first paint settles.
     const preferred = window.NovaTheme.find(state.settings.theme);
-    await window.NovaTheme.activate(preferred.ok === false ? 'nova' : preferred.id, { silent: true, persist: false });
+    const restored = preferred.ok === false ? window.NovaTheme.find('nova') : preferred;
+    // Decode this theme's cues while fetching its two sheets, not afterwards.
+    // The opening still waits for its own sounds, and skipping still stops it.
+    await Promise.all([
+      window.NovaTheme.activate(restored.id, { silent: true, persist: false }),
+      audio.warmTheme(restored.id, restored.sounds)
+    ]);
     state.theme = window.NovaTheme.activeId;
-    // This path bypasses applyTheme, so the restored theme's cues have to be
-    // loaded here too — otherwise boot and the first game launch are silent
-    // for however long the user waits before opening 外观.
-    const restored = window.NovaTheme.find(state.theme);
-    await audio.warmTheme(state.theme, restored && restored.sounds);
     renderThemes();
     applyStyleModeUI();
     applyAccent(currentGame());

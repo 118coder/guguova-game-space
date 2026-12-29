@@ -220,7 +220,8 @@
   function canForceKill(game) {
     // Administrator mode: the launcher runs elevated, so the kill can reach
     // any game process — Task Manager style. No developer flag involved.
-    return !!game && state.running.has(game.id) && state.elevated;
+    const session = game && state.running.get(game.id);
+    return !!session && !session.observed && state.elevated;
   }
 
   function ensureHoldCover(button) {

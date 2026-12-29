@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <StartupObject>NovaGameSpace.Services.StartupScreen</StartupObject>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -25,6 +26,14 @@
     <Company>NOVA</Company>
     <Copyright>NOVA</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="src\assets\startup.png" LogicalName="NOVA.Startup.png" />
+    <EmbeddedResource Include="build\startup-card.png" LogicalName="NOVA.Startup.Card.png" />
+    <EmbeddedResource Include="build\startup\palette.txt" LogicalName="NOVA.Startup.Palette" />
+    <EmbeddedResource Include="build\startup\*.card.png" WithCulture="false" LogicalName="NOVA.Startup.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="src\assets\startup\*.png" WithCulture="false" LogicalName="NOVA.Startup.%(Filename)%(Extension)" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- The legacy host and publish output live under the repo; never let

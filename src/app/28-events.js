@@ -21,13 +21,18 @@
       openScanner();
       return;
     }
+    if (state.running.get(game.id)?.observed) {
+      if (state.overlay !== 'details') openDetails();
+      toast('游戏正在运行，已开始计时', 'gamepad');
+      return;
+    }
     if (state.running.has(game.id)) {
       openDetails();
       setTimeout(openManage, 200);
       toast('游戏正在运行 · 可在管理面板中结束进程', 'gamepad');
       return;
     }
-    if (!game.exists) {
+    if (!game.exists && !launcherOnly(game)) {
       toast('找不到游戏程序，请在管理面板中重新指定', 'alert');
       openDetails();
       setTimeout(openManage, 180);

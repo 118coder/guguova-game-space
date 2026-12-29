@@ -56,6 +56,10 @@
         }
         return;
       }
+      if (message.type === 'launcher-state') {
+        applyLauncherState(message.payload);
+        return;
+      }
       if (message.type === 'session-started') {
         onSessionStarted(message.payload);
         return;

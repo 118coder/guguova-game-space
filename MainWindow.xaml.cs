@@ -1,5 +1,4 @@
 using System.Drawing;
-using Color = System.Windows.Media.Color;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -15,11 +14,40 @@ namespace NovaGameSpace;
 
 public partial class MainWindow : Window
 {
+    private readonly Task<(LauncherService Launcher, NativeBridge Bridge)> _startup;
+    private bool _initializing;
+    private readonly System.Windows.Threading.DispatcherTimer _startupWatch = new() { Interval = TimeSpan.FromSeconds(25) };
+    private bool _awaitingFrame = true;
+    private bool _shellRequested;
+
     public MainWindow()
     {
+        // We own the profile. Prepare files and plain data while WPF builds
+        // the first window. No Window, WebView or control crosses threads.
+        _startup = PrepareStartupAsync(Store, Media);
         InitializeComponent();
+        try
+        {
+            ApplyStartupTheme(StartupTheme.Current);
+            using var image = StartupScreen.OpenImage();
+            StartupArt.Source = System.Windows.Media.Imaging.BitmapFrame.Create(image,
+                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("startup artwork", ex);
+            ShowStartupHelp("正在启动游戏空间", "请稍候。");
+        }
+        _startupWatch.Tick += (_, _) =>
+        {
+            if (WindowState != WindowState.Minimized)
+            {
+                if (_shellRequested) ShowStartupHelp("启动比平时慢", "你可以继续等，也可以重新加载。");
+                else ShowStartupHelp("正在准备游戏空间", "如果长时间没有反应，请退出后再试。");
+            }
+        };
+        Closed += (_, _) => _startupWatch.Stop();
         Loaded += OnLoaded;
-        StateChanged += Window_StateChanged;
         Closing += OnClosing;
     }
 
@@ -35,9 +63,8 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        // Only the tray menu and the in-app dialog are allowed to close the
-        // process; Alt+F4 is routed through the same in-app confirmation.
-        if (_reallyClosing) return;
+        // Alt+F4 uses the in-app confirmation only after the web UI can draw it.
+        if (_reallyClosing || _awaitingFrame) return;
         e.Cancel = true;
         Bridge?.Notify("ask-close", new { });
     }
@@ -52,46 +79,37 @@ public partial class MainWindow : Window
     private LauncherService? Launcher { get; set; }
     internal NativeBridge? Bridge { get; set; }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
-    {
-        try
+    private static Task<(LauncherService, NativeBridge)> PrepareStartupAsync(StoreService store, MediaService media)
+        => Task.Run(() =>
         {
-            // Legacy single-exe payload: src/, themes/, WebView2Loader and the
-            // bundled engine are embedded and unpacked once per content stamp.
-            // This used to run in App.OnStartup, before the window existed, so
-            // the first launch after an install or an update was an invisible
-            // process writing ~20 MB (370 files) with nothing on screen. Here
-            // the splash is already visible and the unpack runs off the UI
-            // thread, so time-to-window no longer depends on disk speed.
 #if NETFRAMEWORK
-            await Task.Run(() =>
-            {
-                try
-                {
-                    AssetBootstrapper.Ensure();
-                    WebView2Bootstrapper.Ensure();
-                    EngineBootstrapper.Ensure();
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("legacy bootstrap", ex);
-                }
-            });
+            AssetBootstrapper.Ensure();
+            WebView2Bootstrapper.Ensure();
+            try { EngineBootstrapper.Ensure(); }
+            catch (Exception ex) { Log.Error("optional engine bootstrap", ex); }
             Log.Stage("payload ready");
 #endif
-
-            // WebView2 caches the virtual-host renderer files. After an app
-            // update the old app.js/CSS would otherwise win; drop only the
-            // disk caches when the assembly version changes.
+            // Finish cache invalidation and disk reads before creating WebView2.
+            // Parallel library + browser I/O used to slow down cold disks.
             ClearRendererCacheIfVersionChanged();
-
-            // Keep environment creation after the library load. Starting both
-            // at once was measured: they contend for disk and made a cold start
-            // ~1.5 s slower (2.14 s serial vs 3.77-4.13 s parallel on 48 games).
-            Store.Load();
+            store.Load();
             Log.Stage("library loaded");
-            Launcher = new LauncherService(Store);
-            Bridge = new NativeBridge(Store, Media, Launcher);
+            var launcher = new LauncherService(store);
+            var bridge = new NativeBridge(store, media, launcher);
+            Log.Stage("startup data ready");
+            return (launcher, bridge);
+        });
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        _initializing = true;
+        _startupWatch.Start();
+        try
+        {
+            // Let Show() finish even if the worker won the race.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            (Launcher, Bridge) = await _startup;
 
             // Native-mode shortcut: the bundled Magpie owns its own hotkey,
             // but the built-in borderless path needs one registered here.
@@ -102,7 +120,8 @@ public partial class MainWindow : Window
 
             // A moved install would otherwise keep pointing the Run key at the
             // old path; only an already enabled entry is touched.
-            _ = Task.Run(() => StartupService.RefreshIfEnabled());
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NOVA_DATA_ROOT")))
+                _ = Task.Run(() => StartupService.RefreshIfEnabled());
 
             // Offline daily backup: one pack per day, keep five. Runs after the
             // library is loaded and never blocks the window.
@@ -135,9 +154,7 @@ public partial class MainWindow : Window
                 }
             };
 
-            Web.CoreWebView2.Navigate(ShellUrl());
-            Log.Stage("shell navigate");
-            Splash.Visibility = Visibility.Collapsed;
+            NavigateShell();
 
             // Steam's localconfig.vdf can be several megabytes and parsing it
             // sat in front of WebView creation: every cold start paid for a
@@ -175,18 +192,89 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error("startup", ex);
-            Splash.Child = new System.Windows.Controls.TextBlock
-            {
-                Text = "无法启动界面。请确认已安装 Microsoft Edge WebView2 Runtime。\n\n" + ex.Message,
-                Foreground = new SolidColorBrush(Color.FromRgb(200, 120, 120)),
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(40),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                VerticalAlignment = System.Windows.VerticalAlignment.Center,
-                TextAlignment = System.Windows.TextAlignment.Center
-            };
+            ShowStartupHelp("无法打开游戏空间", "请检查 WebView2 运行环境，退出后再试。\n\n" + ex.Message);
         }
+    }
+
+    private void NavigateShell()
+    {
+        if (_awaitingFrame)
+        {
+            _shellRequested = true;
+            Web.CoreWebView2.NavigationCompleted -= CheckShellNavigation;
+            Web.CoreWebView2.NavigationCompleted += CheckShellNavigation;
+            _startupWatch.Stop();
+            _startupWatch.Start();
+        }
+        Web.CoreWebView2.Navigate(ShellUrl());
+        Log.Stage("shell navigate");
+    }
+
+    private void CheckShellNavigation(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (!_awaitingFrame || e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+        Log.Write("startup navigation failed: " + e.WebErrorStatus);
+        ShowStartupHelp("启动页面未能加载", "请重新加载，或退出后再试。");
+    }
+
+    private void ApplyStartupTheme(StartupTheme theme)
+    {
+        if (theme.Id == "nova") return; // Preserve the original starcore, including the help screen.
+        static SolidColorBrush BrushFor(string hex) => new((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+        var paper = BrushFor(theme.Paper);
+        var accent = BrushFor(theme.Accent);
+        var ink = BrushFor(theme.Ink);
+        var frame = BrushFor(theme.Frame);
+        Background = RootBorder.Background = Splash.Background = StartupHelp.Background = paper;
+        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, paper.Color.R, paper.Color.G, paper.Color.B);
+        StartupArt.Margin = new Thickness(0); // These plates already include their safe area.
+        StartupActivity.Margin = new Thickness(0, 0, 0, 32);
+        StartupActivity.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(42, ink.Color.R, ink.Color.G, ink.Color.B));
+        var edge = System.Windows.Media.Color.FromArgb(0, accent.Color.R, accent.Color.G, accent.Color.B);
+        StartupPulse.GradientStops[0].Color = StartupPulse.GradientStops[2].Color = edge;
+        StartupPulse.GradientStops[1].Color = accent.Color;
+        var colors = Splash.Resources;
+        colors["BootFrame"] = colors["BootEdge"] = colors["BootQuiet"] = frame;
+        colors["BootStrong"] = colors["BootLabel"] = ink;
+        colors["BootFocus"] = colors["BootOutline"] = colors["BootAccent"] = accent;
+        colors["BootFace"] = colors["BootOnAccent"] = colors["BootPressed"] = paper;
+    }
+
+    private void ShowStartupHelp(string title, string message)
+    {
+        if (!_awaitingFrame) return;
+        _startupWatch.Stop();
+        StartupArt.Visibility = StartupActivity.Visibility = Visibility.Collapsed;
+        StartupTitle.Text = title;
+        StartupMessage.Text = message;
+        StartupRetry.Visibility = _shellRequested ? Visibility.Visible : Visibility.Collapsed;
+        StartupHelp.Visibility = Visibility.Visible;
+        Log.Stage("startup help shown");
+    }
+
+    private void RetryShell(object sender, RoutedEventArgs e)
+    {
+        if (!_awaitingFrame || !_shellRequested) return;
+        StartupHelp.Visibility = Visibility.Collapsed;
+        StartupArt.Visibility = StartupActivity.Visibility = Visibility.Visible;
+        try { NavigateShell(); }
+        catch (Exception ex) { ShowStartupHelp("重新加载失败", "请退出后再试。\n\n" + ex.Message); }
+    }
+
+    private void ExitStartup(object sender, RoutedEventArgs e) => ExitApplication();
+
+    internal void PresentShell()
+    {
+        if (!_awaitingFrame || !_shellRequested) return;
+        Web.RenderTransform = Transform.Identity;
+        Web.UpdateLayout();
+        Web.UpdateWindowPos();
+        _awaitingFrame = false;
+        _startupWatch.Stop();
+        Web.CoreWebView2.NavigationCompleted -= CheckShellNavigation;
+        Splash.Visibility = Visibility.Collapsed;
+        StartupArt.Source = null; // Release the full-resolution frame after handoff.
+        Log.Stage("shell frame presented");
     }
 
     /// <summary>A Windows-launched session opens straight into the immersive
@@ -231,7 +319,11 @@ public partial class MainWindow : Window
         return $"https://nova.site/index.html?v={Uri.EscapeDataString(version)}";
     }
 
-    private static string CacheRoot()
+    // Profile, cache validation and WebView must agree on the same drive.
+    private static readonly Lazy<string> RendererCache = new(ResolveCacheRoot);
+    internal static string CacheRoot() => RendererCache.Value;
+
+    private static string ResolveCacheRoot()
     {
         var over = Environment.GetEnvironmentVariable("NOVA_CACHE_ROOT");
         if (!string.IsNullOrWhiteSpace(over))
@@ -310,6 +402,8 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 Log.Error("software rendering restart", ex);
+                _shellRequested = false;
+                ShowStartupHelp("图形界面未能启动", "请退出后重新打开。");
             }
         }));
     }
@@ -356,7 +450,7 @@ public partial class MainWindow : Window
         await Web.EnsureCoreWebView2Async(env);
         Bridge?.Attach(Web);
         Web.CoreWebView2.ProcessFailed += (_, args) => Log.Write($"webview failed (software): {args.ProcessFailedKind}");
-        Web.CoreWebView2.Navigate(ShellUrl());
+        NavigateShell();
     }
 
     /// <summary>

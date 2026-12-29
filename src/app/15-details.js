@@ -50,7 +50,7 @@
       els.detailStatus.classList.add('is-offline');
       return;
     }
-    if (state.running.has(game.id)) {
+    if (isActiveGame(game)) {
       els.detailStatusText.textContent = '运行中';
       els.detailStatus.classList.add('is-update');
     } else if (!game.exists) {
@@ -71,6 +71,7 @@
     // with the next colour node pre-announced (user decision: detail only).
     els.dProgressSub.textContent = state.running.has(game.id)
       ? '游戏运行中'
+      : launcherOnly(game) ? '启动器已打开，未计时'
       : game.exists
         ? ((game.playtimeSeconds || 0) > 0 ? `可随时启动 · ${nextTierText(game.playtimeSeconds)}` : '可随时启动')
         : '需要在管理里重新指定程序';
@@ -437,6 +438,17 @@
         ? `交给 ${clientName} 启动，云端存档与平台功能照常可用。`
         : '这款游戏没有记录平台启动地址，只能从程序本身启动。');
 
+    // Initial home payloads skip opening every executable on disk. Resolve
+    // just this entry, and never paint a late reply into a different panel.
+    if (usesSteam && !game.steamNote && hasBridge) {
+      const path = game.exePath;
+      call('steamStatus', { id: game.id }).then((result) => {
+        if (!result?.ok || !result.note || game.exePath !== path || game.steamNote) return;
+        game.steamNote = result.note;
+        if (state.manageOpen && currentGame() === game) els.manageSteamNote.textContent = result.note;
+      });
+    }
+
     // "走客户端" is only meaningful when there is an id or URL to hand over.
     const clientMode = usesSteam ? 'steam' : 'platform';
     if (els.manageModeClient) {
@@ -538,6 +550,7 @@
     const index = state.games.findIndex((entry) => entry.id === game.id);
     if (index >= 0) state.games.splice(index, 1);
     state.running.delete(game.id);
+    state.launchers.delete(game.id);
     if (state.index >= state.games.length) state.index = Math.max(0, state.games.length - 1);
     closeDetails({ focus: false, sound: false });
     rebuildAfterLibraryChange();

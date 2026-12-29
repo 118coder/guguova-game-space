@@ -2188,3 +2188,47 @@ html.reduce-motion .theme-curtain[data-variant="steam"] .tc-top { animation: non
   content: " · 拆开信封";
   color: #a9503a;
 }
+
+/* The presentation is complete. No progress UI, including while fading
+   out. The keyboard exit must stay visible in calm and compact layouts. */
+.launch.is-ready .launch-ring,
+.launch.is-ready .launch-steps,
+.launch.is-ready .launch-kicker { display: none !important; }
+
+.launch.is-ready .launch-row {
+  flex-direction: column;
+  gap: clamp(16px, 3vh, 32px);
+  margin-top: clamp(24px, 5vh, 52px);
+}
+
+.launch.is-ready .launch-row .launch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .75em;
+  font-size: clamp(18px, 2.4vh, 26px);
+  font-weight: 600;
+  letter-spacing: .18em;
+  line-height: 1.4;
+  color: var(--text, currentColor);
+}
+
+.launch.is-ready .launch-status::before {
+  content: '';
+  width: .56em;
+  height: .29em;
+  margin-top: -.18em;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.launch.is-ready .launch-row .launch-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  font-size: clamp(12px, 1.5vh, 15px);
+  letter-spacing: .08em;
+  line-height: 1.5;
+  opacity: 1;
+  animation: none;
+}

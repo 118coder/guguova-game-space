@@ -303,10 +303,12 @@
     // the theme's own stylesheet, so theme.css could override a slot where a
     // theme disagreed with the shared default. Swapping those two silently
     // changed e.g. DUSK's settings card. Keep the historical relative order.
+    // Fetch independent files together but keep the CSS cascade deterministic.
+    const style = loadThemeCss(normalized.cssUrl);
     await applyInterfaces(normalized);
 
     if (normalized.cssUrl) {
-      const css = await loadThemeCss(normalized.cssUrl);
+      const css = await style;
       if (css != null) {
         inlineSheet.textContent = css;
         // Always last in <head> so a theme outranks every base sheet.
@@ -443,7 +445,7 @@
 
   /* ---------- listing ---------- */
 
-  async function refresh() {
+  async function refresh(options = {}) {
     if (!state.call) return state.themes;
     // A manual refresh must re-read CSS from disk, so the warmed cache is
     // dropped before the list is scanned again.
@@ -451,7 +453,7 @@
     preloadCursor = 0;
     preloadGeneration += 1;
     preloading = false;
-    const result = await state.call('listThemes');
+    const result = await state.call('listThemes', options.startup ? { scope: 'startup' } : {});
     if (!result || !result.ok) {
       state.themes = [BUILT_IN];
       return state.themes;
@@ -495,7 +497,7 @@
     state.call = host.call;
     state.onApplied = host.onApplied || null;
     state.styleMode = host.styleMode || 'adaptive';
-    return refresh();
+    return refresh({ startup: true });
   }
 
   window.NovaTheme = {

@@ -18,7 +18,7 @@ namespace NovaGameSpace;
 
 public sealed partial class NativeBridge
 {
-    private GamePayload ToPayload(GameEntry game)
+    private GamePayload ToPayload(GameEntry game, bool inspect = true)
     {
         var mode = GameLaunch.ModeFor(game);
         // Only a Steam-launched entry depends on the client, so the client
@@ -75,7 +75,7 @@ public sealed partial class NativeBridge
             mode,
             steam?.Running ?? false,
             steam?.SignedIn ?? false,
-            SteamService.Inspect(game).Note,
+            inspect ? SteamService.Inspect(game).Note : "",
             game.FullscreenScale,
             game.PlatformId ?? "",
             GamePlatform.LabelFor(game.Source),

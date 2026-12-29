@@ -185,6 +185,7 @@
   function actionInfo(game) {
     if (!game) return { icon: 'plus', label: '添加游戏', disabled: false };
     if (state.running.has(game.id)) return { icon: 'stop', label: '游戏运行中', disabled: false };
+    if (launcherOnly(game)) return { icon: 'play', label: '切换到启动器', disabled: false };
     if (!game.exists) return { icon: 'alert', label: '程序缺失', disabled: false };
     return { icon: 'play', label: game.playtimeSeconds > 0 || game.launchCount > 0 ? '继续游戏' : '开始游戏', disabled: false };
   }

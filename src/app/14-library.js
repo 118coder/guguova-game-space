@@ -78,7 +78,7 @@
        card needs to say why it is here (§1.41.5). */
     if (game.hidden) badges.push('<span class="tile-badge tag">已隐藏</span>');
     let platformShown = false;
-    if (state.running.has(game.id)) badges.push('<span class="lib-badge live">运行中</span>');
+    if (isActiveGame(game)) badges.push('<span class="lib-badge live">运行中</span>');
     else if (!game.exists) badges.push('<span class="tile-badge offline">程序缺失</span>');
     else if (isPlatformGame(game)) {
       badges.push(`<span class="tile-badge">${esc(platformShort(game))}</span>`);
@@ -104,7 +104,7 @@
   }
 
   function librarySubHTML(game) {
-    return `${esc((game.genres && game.genres[0]) || game.genre || '游戏')} · ${state.running.has(game.id) ? '运行中' : formatHoursShort(game.playtimeSeconds)}`;
+    return `${esc((game.genres && game.genres[0]) || game.genre || '游戏')} · ${isActiveGame(game) ? '运行中' : formatHoursShort(game.playtimeSeconds)}`;
   }
 
   function libraryProgressPct(game) {

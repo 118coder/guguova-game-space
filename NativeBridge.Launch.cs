@@ -18,6 +18,19 @@ namespace NovaGameSpace;
 
 public sealed partial class NativeBridge
 {
+    private object FocusLauncher(JsonElement args)
+    {
+        var game = ResolveGame(args);
+        var ok = game != null && _launcher.FocusLauncher(game);
+        // An explicit switch must uncover the login even in always-on-top
+        // fullscreen. No BeginGameSession for a login we did not launch.
+        if (ok) DoWindow(window =>
+        {
+            if (window.IsFullscreen) window.WindowState = WindowState.Minimized;
+        });
+        return new { ok };
+    }
+
     private object LaunchGame(JsonElement args)
     {
         var game = ResolveGame(args);
@@ -46,6 +59,56 @@ public sealed partial class NativeBridge
         return _launcher.Launch(game, new LaunchOptions(fullscreen, scaleExplicit));
     }
 
+    // Drop our fullscreen topmost flag while the player needs to log in.
+    // The normal game session will take over later; do not start playtime,
+    // wait for scaling, or scale the launcher itself.
+    private void PresentLauncherWindow(string gameId, int pid)
+    {
+        try
+        {
+            DoWindow(window =>
+            {
+                if (_launcher.IsWaitingForLauncher(gameId, pid)) window.BeginGameSession();
+            });
+        }
+        catch (Exception ex) { Log.Error("begin launcher handoff", ex); }
+
+        Task.Run(async () =>
+        {
+            try
+            {
+                for (var i = 0; i < 40 && _launcher.IsWaitingForLauncher(gameId, pid); i++)
+                {
+                    var focused = GameDisplay.TryPresentLauncher(pid);
+                    if (focused.HasValue)
+                    {
+                        Log.Write($"launcher window pid={pid} foreground={focused.Value}");
+                        if (_store.Library.Settings.MinimizeOnLaunch)
+                        {
+                            DoWindow(window =>
+                            {
+                                if (_launcher.IsWaitingForLauncher(gameId, pid)) window.MinimizeForGame();
+                            });
+                        }
+                        return;
+                    }
+                    await Task.Delay(200);
+                }
+                if (_launcher.IsWaitingForLauncher(gameId, pid))
+                    Log.Write($"launcher window not seen after 8s pid={pid}; still watching for game");
+            }
+            catch (Exception ex) { Log.Error("present launcher window", ex); }
+        });
+    }
+
+    private void RestoreAfterLaunch()
+    {
+        DoWindow(window =>
+        {
+            if (!_launcher.HasActiveDisplay && window.IsGameSessionActive) window.EndGameSession();
+        });
+    }
+
     /// <summary>Runs off the UI thread: the game may take many seconds to create
     /// its window, and the launcher must never wait for it.</summary>
     private void PresentGameWindow(RunningSessionInfo info, LaunchOptions options, PlayerSettings settings)
@@ -55,7 +118,8 @@ public sealed partial class NativeBridge
         {
             Application.Current?.Dispatcher.Invoke(() =>
             {
-                if (Application.Current.MainWindow is MainWindow window) window.BeginGameSession();
+                if (_launcher.IsCurrent(info) && Application.Current.MainWindow is MainWindow window)
+                    window.BeginGameSession();
             });
         }
         catch (Exception ex)
@@ -83,18 +147,21 @@ public sealed partial class NativeBridge
             try
             {
                 if (scaleDelay > 0) await Task.Delay(TimeSpan.FromSeconds(scaleDelay));
+                if (!_launcher.IsCurrent(info)) return;
                 var result = GameDisplay.Present(info.ProcessId, scale, engine, settings, 15000, options.ScaleExplicit);
+                if (!_launcher.IsCurrent(info)) return;
 
                 // Only step aside once the hand-off had its chance. Minimizing
                 // first would drop the foreground permission before the window
                 // exists, which is exactly what left the game behind us.
-                if (minimize)
+                if (minimize && result.WindowFound)
                 {
                     try
                     {
                         Application.Current?.Dispatcher.Invoke(() =>
                         {
-                            if (Application.Current.MainWindow is MainWindow window) window.MinimizeForGame();
+                            if (_launcher.IsCurrent(info) && Application.Current.MainWindow is MainWindow window)
+                                window.MinimizeForGame();
                         });
                     }
                     catch (Exception ex)
@@ -213,6 +280,7 @@ public sealed partial class NativeBridge
         var game = ResolveGame(args);
         if (game == null) return new { ok = false, error = "找不到这款游戏" };
         var ok = _launcher.Stop(game.Id);
+        if (ok) RestoreAfterLaunch();
         return ok
             ? new { ok = true }
             : new { ok = false, error = "无法结束该游戏进程（游戏以管理员权限运行时，请以管理员身份运行启动器后再试）" };
