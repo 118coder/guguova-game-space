@@ -67,6 +67,10 @@ run() {
   echo "  ok"
 }
 
+# The browser audits can regenerate app.js. Check it before they run or a
+# version bump touches the working tree.
+node tools/build-app.js --check || exit 1
+
 # ---------------------------------------------------------------- 0. version
 STAGE="version"
 if [ -n "$VERSION" ]; then
@@ -108,11 +112,12 @@ run "audit: token guard (no new raw semantic colours)" node tools/token-guard.js
 run "audit: hidden-surface states" node tools/audit-states.js
 # Feature + layout gates run headless (no WebView2 session needed) and fail the
 # release on regressions: a broken control or a clipped theme must not ship.
+run "audit: settings and theme persistence" node --test tools/settings-check.js tools/theme-switch-check.js
+run "audit: library edits" node tools/verify-library-actions.js
+run "audit: library context menu" node tools/verify-library-menu.js
+run "audit: asset packaging" python -B tools/test-asset-payload.py
 run "audit: feature checks" node tools/feature-checks.js
 run "audit: layout screenshots (14 themes)" node tools/headless-shots.js --views=settings,home,library,detail --out="../_shots/release/$VERSION/layout"
-# src/app.js must be the fresh assembly of src/app/* parts — a stale file here
-# would ship dead renderer code and any parts-only edit would be silently lost.
-run "audit: app.js assembled from src/app/*" node tools/build-app.js --check
 
 if [ "$DO_AUDIT" -eq 1 ]; then
   run "audit: static contrast" node tools/audit-contrast.js

@@ -66,12 +66,11 @@ public sealed partial class NativeBridge
     {
         var id = GetString(args, "id");
         if (string.IsNullOrWhiteSpace(id)) return new { ok = false, error = "缺少主题 id" };
+        var active = _store.Library.Settings.Theme == id && _themes.Find(id) is { BuiltIn: false };
+        if (active && !_store.TryUpdateSettings(settings => settings.Theme = ThemeService.BuiltInId))
+            return new { ok = false, error = "无法保存默认主题，已取消删除" };
         var result = _themes.Remove(id);
-        if (result.Ok && _store.Library.Settings.Theme == id)
-        {
-            _store.Library.Settings.Theme = ThemeService.BuiltInId;
-            _store.Save();
-        }
+        if (!result.Ok && active) _store.TryUpdateSettings(settings => settings.Theme = id);
         return new { ok = result.Ok, error = result.Error };
     }
 
@@ -89,8 +88,8 @@ public sealed partial class NativeBridge
         if (theme == null) return new { ok = false, error = "找不到这个主题" };
         if (!theme.Ok) return new { ok = false, error = theme.Error ?? "主题不可用" };
 
-        _store.Library.Settings.Theme = theme.Id;
-        _store.Save();
+        if (!_store.TryUpdateSettings(settings => settings.Theme = theme.Id))
+            return new { ok = false, error = "无法保存主题，请检查游戏库能否写入" };
         return new
         {
             ok = true,

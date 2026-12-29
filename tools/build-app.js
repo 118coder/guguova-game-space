@@ -40,7 +40,9 @@ function assemble() {
   return partFiles()
     .map((f) => fs.readFileSync(path.join(PARTS_DIR, f), 'utf8'))
     .map((c) => (c.endsWith('\n') ? c : `${c}\n`))
-    .join('');
+    .join('')
+    // Keep the generated bundle byte-identical across LF and CRLF checkouts.
+    .replace(/\r?\n/g, '\r\n');
 }
 
 function build(options = {}) {
@@ -48,7 +50,7 @@ function build(options = {}) {
   const text = assemble();
   fs.writeFileSync(OUT, text, 'utf8');
   if (!options.quiet) {
-    console.log(`assembled src/app.js (${text.length} B) from ${files.length} parts:`);
+    console.log(`assembled src/app.js (${Buffer.byteLength(text)} B) from ${files.length} parts:`);
     console.log('  ' + files.join('\n  '));
   }
   return text;
@@ -61,7 +63,7 @@ function check() {
     console.error('src/app.js is stale — run `node tools/build-app.js` after editing src/app/* parts.');
     process.exit(1);
   }
-  console.log(`src/app.js is up to date (${text.length} B, ${partFiles().length} parts).`);
+  console.log(`src/app.js is up to date (${Buffer.byteLength(text)} B, ${partFiles().length} parts).`);
 }
 
 module.exports = { build, check, partFiles };

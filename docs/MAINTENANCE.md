@@ -47,7 +47,7 @@ node tools/theme-scope-check.js $base
 | 点图标没开新窗口、黑屏、开机启动 | `App.xaml.cs` 单实例 → `MainWindow.xaml.cs` WebView2 → `Services/AssetBootstrapper.cs`、`NativeBridge.cs` 映射 | 真退出再开与唤醒已有窗口分测，核实实际 exe 与资源来源 |
 | 主题、开屏、布局、手柄 | `29-boot`、`23-themes`、`12-hero`、`13-views`、`20-prefs`、`26-input`、`27-immersive` | [主题排障表](THEME-TROUBLESHOOTING.md)，不要把全屏当沉稳 |
 | 游戏库重复、筛选、隐藏、封面或导入异常 | `14-library`、`15-details`、`22-editor`、`25-import` → `NativeBridge.Games.cs`、`NativeBridge.Library.cs`、`NativeBridge.Media.cs` → `GameScanner`、`PlatformScanner`、`ManifestImporter`、`MediaService` | 空库、全隐藏、同名不同 ID、重复导入、资源缺失；检查首页、搜索、详情与重开结果。见 [清单协议](INTEGRATION.md) |
-| 设置保存失败、统计或备份丢失 | `09-share-cards` 内的 `saveSettings()`、`17-settings`、`20-prefs` → `NativeBridge.Settings.cs` → `LibraryModels.cs`、`StoreService.cs`、`BackupService.cs` | 检查字段默认值、保存时机、旧数据兼容、重读；用虚构数据试导出和恢复，不能拿玩家库试错 |
+| 设置保存失败、统计或备份丢失 | `17-settings` 内的 `preferenceFields()` 和 `persistSettings()`、`20-prefs` → `NativeBridge.Settings.cs` → `LibraryModels.cs`、`StoreService.Persistence.cs`、`BackupService.cs` | 检查字段默认值、保存时机、旧数据兼容、重读；用虚构数据试导出和恢复，不能拿玩家库试错 |
 | 游戏启动、计时、退出 | `21-launch` → `NativeBridge.Launch.cs` → `LauncherService.Launch.cs` / `.Process.cs` / `.Session.cs` | 直接 exe、启动器转本体、Steam 分开测。检查实际跟踪的 PID、是否只结算一次、退出后启动器仍在。见 [Steam](STEAM-LAUNCH.md) |
 | 窗口被挡、缩放失效 | `PresentGameWindow()` → `GameDisplay.cs`、`ScalingEngine*.cs`、`NativeBridge.Engine.cs` | 分清启动器全屏与游戏缩放，测开关、引擎不可用时的退路、最后一局退出。见 [显示链路](GAME-DISPLAY.md) |
 | 更新、打包后缺文件 | `19-update`、`NativeBridge.Update.cs`、`UpdateService.cs`；现代版看根项目文件，旧版看 `legacy/NovaGameSpace.Legacy.csproj`、`tools/pack-assets.py` | 新增桥分片需同步旧版显式引用。核对包内资源，不把开发目录通过当成单文件版通过。见 [发布手册](RELEASE.md) |
@@ -59,6 +59,7 @@ node tools/theme-scope-check.js $base
 ```powershell
 node tools/build-app.js --check
 node --check src/app.js
+node --test tools/settings-check.js tools/theme-switch-check.js
 node tools/theme-slot-check.js --strict
 node tools/token-guard.js
 node tools/theme-scope-check.js $base
@@ -74,6 +75,7 @@ git diff --cached --check
 
 | 命令 | 用途与副作用 |
 | --- | --- |
+| `node tools/verify-library-actions.js`、`node tools/verify-library-menu.js` | 检查收藏、缩放、隐藏、移除、重复点击、保存失败和延迟回复。先校验分片。 |
 | `node tools/theme-boot-check.js` | 模拟已保存的主题，观察第一次播放及恢复结果，覆盖慢清单、慢 CSS、旧宿主和安全档。用临时浏览器，先检查拼装，不重写源码。 |
 | `node tools/feature-checks.js` | 隐藏、筛选、标签、主题工具栏和编辑器等；不验证真游戏启动。 |
 | `node tools/immersive-audit.js` | 检查沉稳模式文字对比度。记录主题和控件；对同一基准、同一环境重测，不能把旧问题报成已通过。 |
@@ -94,3 +96,10 @@ git diff --cached --check
 验收环境与命令 → 修前 / 修后 → 未测、旧问题和风险 → 回退办法
 当前状态（本机 / 分支 / PR / 合并 / 发布分别写）→ 后续动作
 ```
+
+## 存盘与打包回归
+
+- 游戏库必须含有 `games` 数组，空库写作 `{"games":[]}`。打开失败后不可继续生成默认身份或空库。修复原文件后可点「重新加载」。写入路径集中在 `StoreService.Persistence.cs`。交互操作应检查保存结果，失败时保持原列表和选择。后台计时仍保留内存增量，供后续保存重试。
+- `TryEditGame(s)` 的回调用于草稿和正在使用的对象，只赋值已校验的字段。不要在回调里写文件、发事件、累加计数或就地修改列表。图像操作先用 `MediaRollback.Track()` 暂存涉及的文件，库文件写成功后调用 `Commit()`。恢复失败时到 `nova.log` 查找保留的副本路径。
+- 用 Windows PowerShell 5.1 在新进程运行 `.\tools\verify-store.ps1 -Exe $exe -WorkRoot $scratch`。指定可信的 net48 单文件和已有临时目录。脚本在该目录新建一次性档案，覆盖首次启动、坏库和占用、恢复、备份和导入失败。不要把玩家库拿来当测试数据。
+- 在临时源码副本运行 `python -B tools/test-asset-payload.py`。用 `python -B tools/pack-assets.py` 生成资源包后，再用同一 Python 和 Pillow 环境执行 `python -B tools/verify-release.py --assets-only`，按包内路径和内容逐项对比。这个检查不验证 exe 内嵌流及发行目录。

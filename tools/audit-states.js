@@ -153,9 +153,7 @@ const PROBE = String.raw`
 })()
 `;
 
-async function main() {
-  const host = await startHost(SIZE);
-  const cdp = await connect({ port: host.cdpPort });
+async function collectReport(host, cdp) {
   await cdp.send('Runtime.enable');
   await cdp.send('Page.enable');
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: host.mockScript });
@@ -192,7 +190,19 @@ async function main() {
   const rawGaps = JSON.parse(await cdp.ev(`JSON.stringify(window.__novaMockGaps || [])`));
   const gapKeys = new Set();
   rawGaps.forEach((g) => { const k = g.method + '.' + g.field; if (!gapKeys.has(k)) { gapKeys.add(k); report.mockGaps.push(g); } });
-  await cdp.close();
+  return report;
+}
+
+async function main() {
+  const host = await startHost(SIZE);
+  let cdp, report;
+  try {
+    cdp = await connect({ port: host.cdpPort });
+    report = await collectReport(host, cdp);
+  } finally {
+    // The HTTP server and browser both keep Node alive after the last check.
+    try { await cdp?.close(); } finally { await host.close(); }
+  }
 
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, 'hidden-states.json');

@@ -285,6 +285,8 @@ public sealed partial class NativeBridge
             if (!string.IsNullOrWhiteSpace(heroPosition)) game.HeroPosition = NormalizeHeroPosition(heroPosition);
             if (TryGetNumber(args, "heroZoom", out var heroZoom)) game.HeroZoom = NormalizeHeroZoom(heroZoom);
 
+            using var media = new MediaRollback();
+            media.TrackArt(game.Id);
             var explicitImage = GetPath(args, "imagePath");
             // A path the player typed is a promise, not a hint: if it cannot be
             // read we say so instead of quietly replacing their artwork with the
@@ -319,15 +321,15 @@ public sealed partial class NativeBridge
             var logo = GetPath(args, "logoPath");
             if (!string.IsNullOrWhiteSpace(logo) && File.Exists(logo))
             {
-                var copy = _media.CopyCustomLogo(game.Id, logo);
+                _media.CopyCustomLogo(game.Id, logo, media);
                 // For the wordmark, store the raw display text only when the
                 // user typed one; logo images are handled as a custom image.
                 game.CustomLogo = null;
             }
 
-            _store.Add(game);
-            _store.Library.CurrentGameId = game.Id;
-            _store.Save();
+            if (!_store.TryAddGames(new[] { game }, selectFirst: true))
+                return new { ok = false, error = "无法保存新游戏，请检查游戏库能否写入" };
+            media.Commit();
             return new { ok = true, game = ToPayload(game) };
         }
         catch (Exception ex)
@@ -344,15 +346,6 @@ public sealed partial class NativeBridge
         if (game == null) return new { ok = false, error = "找不到这款游戏" };
         try
         {
-            if (TryGetString(args, "name", out var name) && !string.IsNullOrWhiteSpace(name)) game.Name = name!.Trim();
-            if (TryGetString(args, "zh", out var zh)) game.Zh = string.IsNullOrWhiteSpace(zh) ? game.Name : zh!.Trim();
-            if (TryGetString(args, "tagline", out var tagline)) game.Tagline = tagline ?? "";
-            if (TryGetString(args, "description", out var description)) game.Description = description ?? "";
-            if (TryGetString(args, "genre", out var genre)) game.Genre = genre ?? "";
-            if (TryGetString(args, "ageRating", out var age)) game.AgeRating = age ?? "全年龄";
-            if (TryGetString(args, "mode", out var mode)) game.Mode = mode ?? "单人";
-            if (TryGetString(args, "args", out var launchArgs)) game.Args = launchArgs ?? "";
-            if (TryGetString(args, "workDir", out var workDir)) game.WorkDir = workDir ?? game.WorkDir;
             if (TryGetString(args, "launchMode", out var launchMode))
             {
                 var normalized = GameLaunch.Normalize(launchMode);
@@ -360,79 +353,61 @@ public sealed partial class NativeBridge
                     return new { ok = false, error = "没有 AppID，无法使用 Steam 启动方式" };
                 if (normalized == GameLaunch.Platform && string.IsNullOrWhiteSpace(game.LaunchUri))
                     return new { ok = false, error = "这款游戏没有记录平台启动地址，只能直接启动" };
-                game.LaunchMode = normalized;
             }
-            if (args.TryGetProperty("fullscreenScale", out var fullscreenScale))
-            {
-                // null returns the game to the immersive default; a real value
-                // is the player's explicit per-game choice.
-                if (fullscreenScale.ValueKind == JsonValueKind.Null) game.FullscreenScale = null;
-                else if (fullscreenScale.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                    game.FullscreenScale = fullscreenScale.GetBoolean();
-            }
-            if (TryGetString(args, "logoText", out var logoText))
-                game.CustomLogo = string.IsNullOrWhiteSpace(logoText) ? null : logoText.Trim();
-            if (TryGetString(args, "typeRecipe", out var typeRecipe))
-                game.TypeRecipe = NormalizeTypeRecipe(typeRecipe);
-            if (TryGetString(args, "heroPosition", out var heroPosition))
-                game.HeroPosition = NormalizeHeroPosition(heroPosition);
-            if (TryGetNumber(args, "heroZoom", out var heroZoom))
-                game.HeroZoom = NormalizeHeroZoom(heroZoom);
-            // Share-card framing is independent of the hero crop: an empty
-            // position clears the override so the card follows the hero again.
-            if (TryGetString(args, "cardPosition", out var cardPosition))
-                game.CardPosition = string.IsNullOrWhiteSpace(cardPosition)
-                    ? "" : NormalizeHeroPosition(cardPosition);
-            if (TryGetNumber(args, "cardZoom", out var cardZoom))
-                game.CardZoom = NormalizeCardZoom(cardZoom);
+            TryGetString(args, "exePath", out var exe);
+            if (!string.IsNullOrWhiteSpace(exe) && !File.Exists(exe))
+                return new { ok = false, error = "该可执行文件不存在" };
+            var hasLauncher = TryGetString(args, "launcherPath", out var launcherPath);
+            if (!string.IsNullOrWhiteSpace(launcherPath) && !File.Exists(launcherPath))
+                return new { ok = false, error = "启动器程序不存在" };
+            var hasSecond = TryGetString(args, "exePath2", out var exePath2);
+            if (!string.IsNullOrWhiteSpace(exePath2) && !File.Exists(exePath2))
+                return new { ok = false, error = "第二游戏程序不存在" };
 
-            if (TryGetString(args, "exePath", out var exe) && !string.IsNullOrWhiteSpace(exe))
-            {
-                if (!File.Exists(exe)) return new { ok = false, error = "该可执行文件不存在" };
-                game.ExePath = exe;
-            }
-
-            // Empty string clears the separated launcher; a real path must
-            // exist, otherwise the entry would silently become unplayable.
-            if (TryGetString(args, "launcherPath", out var launcherPath))
-            {
-                if (!string.IsNullOrWhiteSpace(launcherPath) && !File.Exists(launcherPath))
-                    return new { ok = false, error = "启动器程序不存在" };
-                game.LauncherPath = launcherPath?.Trim() ?? "";
-            }
-            // Empty string clears the optional second body exe.
-            if (TryGetString(args, "exePath2", out var exePath2))
-            {
-                if (!string.IsNullOrWhiteSpace(exePath2) && !File.Exists(exePath2))
-                    return new { ok = false, error = "第二游戏程序不存在" };
-                game.ExePath2 = exePath2?.Trim() ?? "";
-            }
             var image = GetPath(args, "imagePath");
-            if (!string.IsNullOrWhiteSpace(image))
+            var resetArt = args.TryGetProperty("resetArt", out var reset) && reset.ValueKind == JsonValueKind.True;
+            var changeArt = resetArt || !string.IsNullOrWhiteSpace(image);
+            var dir = Path.Combine(AppPaths.Media, game.Id);
+            CoverAnalysis? analysis = null;
+            using var media = new MediaRollback();
+            if (changeArt)
             {
-                if (!File.Exists(image)) return new { ok = false, error = "图片不存在" };
-                var analysis = _media.ImportImage(game.Id, image);
-                if (analysis == null) return new { ok = false, error = "无法读取这张图片" };
-                game.HeroPath = Path.Combine(_media.GameMediaDir(game.Id), "hero.jpg");
-                game.CoverPath = Path.Combine(_media.GameMediaDir(game.Id), "cover.jpg");
-                ApplyAnalysis(game, analysis);
+                media.TrackArt(game.Id);
+                if (resetArt)
+                {
+                    var path = string.IsNullOrWhiteSpace(exe) ? game.ExePath : exe;
+                    if (!string.IsNullOrWhiteSpace(path)) analysis = _media.ImportExecutableIcon(game.Id, path!);
+                    if (analysis == null) return new { ok = false, error = "无法读取程序图标，已保留原封面" };
+                }
+                else
+                {
+                    if (!File.Exists(image)) return new { ok = false, error = "图片不存在" };
+                    analysis = _media.ImportImage(game.Id, image!);
+                    if (analysis == null) return new { ok = false, error = "无法读取这张图片" };
+                }
             }
 
-            if (args.TryGetProperty("resetArt", out var reset) && reset.ValueKind == JsonValueKind.True)
+            var hasHidden = args.TryGetProperty("hidden", out var hidden)
+                && hidden.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            if (!_store.TryEditGame(game, next =>
             {
-                _media.DeleteGameMedia(game.Id);
-                game.HeroPath = "";
-                game.CoverPath = "";
-                ApplyMedia(game, null);
-            }
-
-            if (args.TryGetProperty("hidden", out var hiddenProp)
-                && hiddenProp.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                ApplyGameFields(next, args);
+                if (!string.IsNullOrWhiteSpace(exe)) next.ExePath = exe!;
+                if (hasLauncher) next.LauncherPath = launcherPath?.Trim() ?? "";
+                if (hasSecond) next.ExePath2 = exePath2?.Trim() ?? "";
+                if (hasHidden) next.Hidden = hidden.GetBoolean();
+                if (analysis != null)
+                {
+                    next.HeroPath = Path.Combine(dir, "hero.jpg");
+                    next.CoverPath = Path.Combine(dir, "cover.jpg");
+                    ApplyAnalysis(next, analysis);
+                }
+            }))
             {
-                if (!_store.TrySetHidden(game, hiddenProp.GetBoolean()))
-                    return new { ok = false, error = "无法保存隐藏设置，请检查游戏库能否写入" };
+                var action = hasHidden ? "隐藏设置" : "游戏信息";
+                return new { ok = false, error = $"无法保存{action}，请检查游戏库能否写入" };
             }
-            else _store.Save();
+            media.Commit();
             return new { ok = true, game = ToPayload(game) };
         }
         catch (Exception ex)
@@ -442,12 +417,50 @@ public sealed partial class NativeBridge
         }
     }
 
+    private static void ApplyGameFields(GameEntry game, JsonElement args)
+    {
+        if (TryGetString(args, "launchMode", out var launchMode)) game.LaunchMode = GameLaunch.Normalize(launchMode);
+        if (TryGetString(args, "name", out var name) && !string.IsNullOrWhiteSpace(name)) game.Name = name!.Trim();
+        if (TryGetString(args, "zh", out var zh)) game.Zh = string.IsNullOrWhiteSpace(zh) ? game.Name : zh!.Trim();
+        if (TryGetString(args, "tagline", out var tagline)) game.Tagline = tagline ?? "";
+        if (TryGetString(args, "description", out var description)) game.Description = description ?? "";
+        if (TryGetString(args, "genre", out var genre)) game.Genre = genre ?? "";
+        if (TryGetString(args, "ageRating", out var age)) game.AgeRating = age ?? "全年龄";
+        if (TryGetString(args, "mode", out var mode)) game.Mode = mode ?? "单人";
+        if (TryGetString(args, "args", out var launchArgs)) game.Args = launchArgs ?? "";
+        if (TryGetString(args, "workDir", out var workDir)) game.WorkDir = workDir ?? game.WorkDir;
+        if (args.TryGetProperty("fullscreenScale", out var fullscreenScale))
+        {
+            // null returns the game to the immersive default; a real value
+            // is the player's explicit per-game choice.
+            if (fullscreenScale.ValueKind == JsonValueKind.Null) game.FullscreenScale = null;
+            else if (fullscreenScale.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                game.FullscreenScale = fullscreenScale.GetBoolean();
+        }
+        if (TryGetString(args, "logoText", out var logoText))
+            game.CustomLogo = string.IsNullOrWhiteSpace(logoText) ? null : logoText.Trim();
+        if (TryGetString(args, "typeRecipe", out var typeRecipe))
+            game.TypeRecipe = NormalizeTypeRecipe(typeRecipe);
+        if (TryGetString(args, "heroPosition", out var heroPosition))
+            game.HeroPosition = NormalizeHeroPosition(heroPosition);
+        if (TryGetNumber(args, "heroZoom", out var heroZoom))
+            game.HeroZoom = NormalizeHeroZoom(heroZoom);
+        // Share-card framing is independent of the hero crop: an empty
+        // position clears the override so the card follows the hero again.
+        if (TryGetString(args, "cardPosition", out var cardPosition))
+            game.CardPosition = string.IsNullOrWhiteSpace(cardPosition)
+                ? "" : NormalizeHeroPosition(cardPosition);
+        if (TryGetNumber(args, "cardZoom", out var cardZoom))
+            game.CardZoom = NormalizeCardZoom(cardZoom);
+    }
+
     private object DeleteGame(JsonElement args)
     {
         var game = ResolveGame(args);
         if (game == null) return new { ok = false, error = "找不到这款游戏" };
+        if (!_store.TryRemove(game))
+            return new { ok = false, error = "移除失败，请检查游戏库能否写入" };
         if (_launcher.IsRunning(game.Id)) _launcher.Stop(game.Id);
-        _store.Remove(game.Id);
         if (game.Source != "steam") _media.DeleteGameMedia(game.Id);
         return new { ok = true };
     }
@@ -455,9 +468,16 @@ public sealed partial class NativeBridge
     private object SetFavorite(JsonElement args)
     {
         var game = ResolveGame(args);
-        if (game == null) return new { ok = false };
-        game.Favorite = !game.Favorite;
-        _store.Save();
+        if (game == null) return new { ok = false, error = "找不到这款游戏" };
+        var favorite = !game.Favorite; // Older renderers send only the id.
+        if (args.TryGetProperty("favorite", out var value))
+        {
+            if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return new { ok = false, error = "收藏参数错误" };
+            favorite = value.GetBoolean();
+        }
+        if (favorite != game.Favorite && !_store.TryEditGame(game, next => next.Favorite = favorite))
+            return new { ok = false, error = "无法保存收藏，请检查游戏库能否写入" };
         return new { ok = true, favorite = game.Favorite };
     }
 

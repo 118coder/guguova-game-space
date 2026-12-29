@@ -17,7 +17,7 @@ ES module——`tools/build-app.js` 按文件名序把它们拼回 `src/app.js`�
    `11-playtime` 的 `progTierAttrs`），这是闭包架构的既定事实，不要为
    「解耦」而引入 `window.NovaXxx` 全局——那是给 `intro.js` / `overlays.js`
    这类**独立脚本**的模式，不是分片的模式。
-4. 每个分片文件以一个换行结尾；`build-app.js` 会自动补齐。
+4. 每个分片文件以一个换行结尾，`build-app.js` 会自动补齐。生成文件统一为 CRLF，`.gitattributes` 保留它的原始字节。不同系统检出后均应通过 `--check`。
 
 ## 拼装链路
 
@@ -26,7 +26,7 @@ ES module——`tools/build-app.js` 按文件名序把它们拼回 `src/app.js`�
 | `node tools/build-app.js` | 手动 / 改完分片后 |
 | `tools/lib/headless-host.js` | 所有无头 QA 启动前自动拼装 |
 | `tools/relaunch.sh` | 开发重启前自动拼装 |
-| `tools/release.sh --check` | 发行审计时校验 `src/app.js` 未过期 |
+| `tools/release.sh` | 修改版本号及启动界面测试之前检查 `src/app.js` 是否过期 |
 | `tools/pack-assets.py` | 打包时**跳过本目录**，只装拼装产物 `src/app.js` |
 
 ## 分片地图（拼装顺序）
@@ -49,7 +49,7 @@ ES module——`tools/build-app.js` 按文件名序把它们拼回 `src/app.js`�
 | `14-library.js` | 237 | 游戏库列表：筛选/排序/类型/隐藏、卡片渲染与 live 原地修补 |
 | `15-details.js` | 581 | 游戏详情页 + 管理面板 MANAGE（统计、Steam 启动、隐藏开关） |
 | `16-appearance.js` | 309 | 外观工作室：取景浮层、封面定位/缩放（只写 `HeroPosition`/`HeroZoom`，铁律 37） |
-| `17-settings.js` | 53 | 设置页：本地身份、离线数据、游玩历史 |
+| `17-settings.js` | 53 | 设置字段读取与保存、效果档位、本地身份、离线数据、游玩历史 |
 | `18-steam.js` | 891 | Steam 提权 / Magpie 缩放引擎桥接（快捷键位域、窗口化倍数、算法写入） |
 | `19-update.js` | 226 | 检查更新：GitHub Releases，全应用唯一联网功能（默认关） |
 | `20-prefs.js` | 292 | 偏好开关（声音/动效/全屏/休眠）+ 通知 NOTIFICATIONS |

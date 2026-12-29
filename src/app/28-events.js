@@ -98,8 +98,8 @@
     els.detailPlay.addEventListener('click', handlePrimary);
     els.detailBtn.addEventListener('click', openDetails);
     if (els.homeEngineBtn) els.homeEngineBtn.addEventListener('click', openEngineDialog);
-    if (els.engineScaleRow) els.engineScaleRow.addEventListener('click', toggleHeroScale);
-    if (els.homeScaleRow) els.homeScaleRow.addEventListener('click', toggleHeroScale);
+    if (els.engineScaleRow) els.engineScaleRow.addEventListener('click', toggleGameScale);
+    if (els.homeScaleRow) els.homeScaleRow.addEventListener('click', toggleGameScale);
     els.questCard.addEventListener('click', openDetails);
     els.detailsClose.addEventListener('click', () => closeDetails());
     els.detailsOverlay.addEventListener('pointerdown', (event) => {
@@ -107,7 +107,7 @@
     });
 
     els.detailFav.addEventListener('click', () => toggleFavorite(currentGame()));
-    if (els.detailScaleRow) els.detailScaleRow.addEventListener('click', toggleDetailScale);
+    if (els.detailScaleRow) els.detailScaleRow.addEventListener('click', toggleGameScale);
     if (els.manageHiddenRow) els.manageHiddenRow.addEventListener('click', toggleManageHidden);
     els.detailManage.addEventListener('click', () => {
       if (state.manageOpen) closeManage();
@@ -432,16 +432,8 @@
       if (event.target === els.editorOverlay) closeEditor();
     });
     els.editorSave.addEventListener('click', saveEditor);
-    els.editorDelete.addEventListener('click', async () => {
-      const game = currentGame();
-      if (!game) return;
-      closeEditor({ focus: false, sound: false });
-      await call('deleteGame', { id: game.id });
-      const index = state.games.findIndex((entry) => entry.id === game.id);
-      if (index >= 0) state.games.splice(index, 1);
-      if (state.index >= state.games.length) state.index = Math.max(0, state.games.length - 1);
-      rebuildAfterLibraryChange(false);
-      toast(`已从游戏库移除《${shortName(game)}》`, 'check');
+    els.editorDelete.addEventListener('click', () => {
+      if (state.overlay === 'editor' && state.editorId) removeGameFromLibrary(state.editorId);
     });
     els.fPickExe.addEventListener('click', async () => {
       const path = await window.NovaOverlays.pickerOpen({ filter: 'exe' });

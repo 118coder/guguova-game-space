@@ -12,14 +12,19 @@ Checks the things that have actually gone wrong in past releases:
 Usage:
   python tools/verify-release.py                 # source tree + dist/
   python tools/verify-release.py --dist-only     # only inspect dist/
+  python tools/verify-release.py --assets-only   # compare source + assets.zip
   python tools/verify-release.py --allow-theme-bump
 """
 import argparse
 import json
 import re
+import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
+
+from asset_payload import payload, source_files, verify_archive
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
@@ -71,18 +76,18 @@ def check_versions(version: str):
 
 
 def check_assets():
-    index = read(ROOT / "src" / "index.html")
-    missing = []
-    for ref in re.findall(r'(?:href|src)="([^"?#]+)"', index):
-        if ref.startswith(("http:", "https:", "//", "data:", "#")):
-            continue
-        target = ROOT / "src" / ref
-        if not target.exists():
-            missing.append(ref)
-    if missing:
-        fail("index.html references missing assets: " + ", ".join(sorted(set(missing))[:6]))
-    else:
-        ok("index.html local assets all exist")
+    try:
+        files = source_files(ROOT)
+        ok("app.js, index.html links and startup art match the source tree")
+        assets = ROOT / "legacy" / "embedded" / "assets.zip"
+        if not assets.is_file():
+            fail("legacy/embedded/assets.zip missing (run tools/pack-assets.py)")
+            return
+        count = verify_archive(assets, payload(files))
+        ok(f"assets.zip matches all {count} packaged files")
+    except (OSError, ValueError, ImportError, subprocess.CalledProcessError,
+            zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
+        fail(f"asset check failed: {error}")
 
 
 def check_themes():
@@ -128,20 +133,6 @@ def check_engine():
         fail("legacy/embedded/engine.zip missing (run tools/pack-engine.py)")
     else:
         ok(f"engine present, embedded payload {packed.stat().st_size / 1048576:.2f} MB")
-
-
-def check_payload_zips():
-    assets = ROOT / "legacy" / "embedded" / "assets.zip"
-    if not assets.exists():
-        fail("legacy/embedded/assets.zip missing (run tools/pack-assets.py)")
-        return
-    with zipfile.ZipFile(assets) as archive:
-        names = archive.namelist()
-        if "src/index.html" not in names:
-            fail("assets.zip has no src/index.html")
-        if not any(name.startswith("themes/") and name.endswith("theme.json") for name in names):
-            fail("assets.zip has no themes")
-    ok(f"assets payload {assets.stat().st_size / 1048576:.2f} MB with src + themes")
 
 
 def check_dist(version: str, dist_only: bool):
@@ -218,7 +209,9 @@ def check_dist(version: str, dist_only: bool):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dist-only", action="store_true")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--dist-only", action="store_true")
+    scope.add_argument("--assets-only", action="store_true")
     parser.add_argument("--allow-theme-bump", action="store_true",
                         help="skip nothing today; kept for CI parity")
     args = parser.parse_args()
@@ -227,12 +220,13 @@ def main():
     version = meta["version"]
 
     if not args.dist_only:
-        check_versions(version)
         check_assets()
         check_themes()
-        check_engine()
-        check_payload_zips()
-    check_dist(version, args.dist_only)
+        if not args.assets_only:
+            check_versions(version)
+            check_engine()
+    if not args.assets_only:
+        check_dist(version, args.dist_only)
 
     for note in notes:
         print("  " + note)
@@ -241,7 +235,8 @@ def main():
         for problem in problems:
             print("  - " + problem)
         return 1
-    print("\n✓ release checks passed for " + version)
+    scope_name = "asset" if args.assets_only else "release"
+    print(f"\n✓ {scope_name} checks passed for {version}")
     return 0
 
 

@@ -6,6 +6,10 @@ namespace NovaGameSpace.Models;
 /// <summary>A single game entry, persisted in library.json.</summary>
 public sealed class GameEntry
 {
+    // Drafts share session history. Metadata edits must replace collections,
+    // never mutate them in place.
+    internal GameEntry Draft() => (GameEntry)MemberwiseClone();
+
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     public string Zh { get; set; } = "";
@@ -117,6 +121,7 @@ public sealed class CoverDna
 public sealed class LibraryFile
 {
     public int Schema { get; set; } = 1;
+    [JsonRequired] // An empty library has games: []. A missing field is not an empty library.
     public List<GameEntry> Games { get; set; } = new();
     public string? CurrentGameId { get; set; }
     public PlayerSettings Settings { get; set; } = new();
@@ -124,6 +129,9 @@ public sealed class LibraryFile
 
 public sealed class PlayerSettings
 {
+    // All persisted settings are value types or immutable strings.
+    internal PlayerSettings Draft() => (PlayerSettings)MemberwiseClone();
+
     public string Playername { get; set; } = "Yuki";
     /// <summary>False means the display name follows the Windows account.</summary>
     public bool PlayerNameCustom { get; set; }

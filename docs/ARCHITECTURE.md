@@ -59,7 +59,9 @@
 | `SteamPlaytime.cs` | 读 Steam 自己记录的游玩时长 |
 | `SteamPrivilege.cs` | 侦测/修复导致 Steam 弹 UAC 的两种配置 |
 | `SteamService.cs` | 读本机 Steam 客户端，决定一个 Steam 条目如何启动 |
-| `StoreService.cs` | 数据根（`NOVA_DATA_ROOT`）：打包与截图管线用一次性档案，绝不碰玩家真实库 |
+| `StoreService.cs` | 数据路径、游戏查询、旧库修正、统计和 Steam 时长同步。测试用 `NOVA_DATA_ROOT` 指向独立目录。 |
+| `StoreService.Persistence.cs` | 游戏库读取与保存。只有文件不存在时才新建。读取错误会阻止保存，启动页可重试。玩家编辑先写草稿，文件替换成功后才更新内存。 |
+| `MediaRollback.cs` | 在改写封面、头像和导入媒体之前暂存涉及的原文件。成功后清理，失败时恢复。 |
 | `SystemProfile.cs` | 一次性 OS/WebView2 探测，结果决定能力分级（`data-tier`） |
 | `ThemeService.cs` | 从 `%LOCALAPPDATA%\NOVA Game Space\themes` 装载/播种主题（含版本与文件时间戳双口径的更新判定） |
 | `UpdateService.cs` | 更新候选解析与包体下载（GitHub Releases，HttpClient 直连；全应用唯一联网功能，默认关） |
@@ -113,8 +115,7 @@
 
 **`src/app/` 分片机制**：`src/app.js` 是渲染端的单一 IIFE 闭包（近 9800 行），
 已被按职责切成 `src/app/01-runtime.js … 29-boot.js` 共 29 个分片；
-`tools/build-app.js` 按文件名序把分片拼回 `src/app.js`，运行时行为与拆分前
-逐字节一致。**改代码只改分片**（直接改 `src/app.js` 会在下次拼装时被覆盖）。
+`tools/build-app.js` 按文件名序把分片拼回 `src/app.js`，统一输出 CRLF。**改代码只改分片**（直接改 `src/app.js` 会在下次拼装时被覆盖）。
 拼装规则、分片地图、跨分片引用惯例详见 **`src/app/README.md`**——那里是唯一
 权威，本文件不复述分片表。`tools/pack-assets.py` 打包时跳过 `src/app/`，只装
 拼装产物。
@@ -158,7 +159,7 @@ nightflight、riot、riso、steam、summer、zerohour；加上内置 **nova** �
 | `test-palette.js` | 调色板内核一致性测试 |
 
 **构建与发布类**：`build-app.js`（分片拼装器，`--check` 校验未过期）、
-`pack-assets.py`（可复现 assets.zip）、`build-legacy.sh`（net48 构建并重生成
+`pack-assets.py` 与 `asset_payload.py`（复用同一套资源清单和编码规则，检查完整后替换 assets.zip）、`build-legacy.sh`（net48 构建并重生成
 载荷 zip）、`bump-version.js`、`package-release.py`（dist/ 打包 + manifest +
 SHA-256）、`sign-release.py`（可选 Authenticode 签名）、`verify-release.py`
 （发行闸门）、`smoke-single.py`（单 exe 冒烟）、`publish-release.py`（GitHub

@@ -412,7 +412,6 @@
   ];
 
   const originalIcons = new Map();
-  let activeIconTheme = 'nova';
 
   function snapshotIcons() {
     ICON_KEYS.forEach((key) => {
@@ -425,6 +424,7 @@
 
   function applyIcons(icons) {
     snapshotIcons();
+    if (state.activeId !== 'nova') restoreIcons();
     const entries = Object.entries(icons || {});
     if (!entries.length) return;
 
@@ -477,19 +477,14 @@
     const theme = find(id);
     if (theme && theme.ok === false) return { ok: false, error: theme.error };
 
-    // Restore base icons before a new theme's overrides are applied.
-    if (activeIconTheme !== 'nova') restoreIcons();
-    clearTokens();
-
-    // QA harnesses switch themes dozens of times; they must not rewrite the
-    // player's saved choice. Only real UI switches persist.
-    const result = state.call && options.persist !== false
-      ? await state.call('setTheme', { id: id || 'nova' })
-      : null;
-    if (result && result.ok === false) return { ok: false, error: result.error };
+    // A boot restore or preview must not change the saved preference. For a
+    // real switch keep the visible theme intact until the host confirms it.
+    if (state.call && options.persist !== false) {
+      const result = await state.call('setTheme', { id: id || 'nova' });
+      if (!result?.ok) return { ok: false, error: result?.error || '主题保存失败' };
+    }
 
     const applied = await apply(theme, options);
-    activeIconTheme = applied.id;
     return { ok: true, theme: applied };
   }
 

@@ -1,0 +1,3 @@
+# tools/build-app.js emits CRLF on all platforms. Keep those bytes on checkout.
+/src/app.js -text
+/tools/release.sh text eol=lf

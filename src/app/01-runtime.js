@@ -22,23 +22,25 @@
   let requestSeq = 0;
   const pending = new Map();
 
+  function finishRequest(id, result) {
+    const request = pending.get(id);
+    if (!request) return;
+    pending.delete(id);
+    clearTimeout(request.timer);
+    request.resolve(result);
+  }
+
   function call(method, args = {}) {
     if (!hasBridge) return Promise.resolve(null);
     const id = `r${++requestSeq}`;
     return new Promise((resolve) => {
-      pending.set(id, resolve);
+      const timer = setTimeout(() => finishRequest(id, { ok: false, error: 'native timeout' }), 60000);
+      pending.set(id, { resolve, timer });
       try {
         bridge.postMessage(JSON.stringify({ id, method, args }));
       } catch (error) {
-        pending.delete(id);
-        resolve({ ok: false, error: String(error) });
+        finishRequest(id, { ok: false, error: String(error) });
       }
-      setTimeout(() => {
-        if (pending.has(id)) {
-          pending.delete(id);
-          resolve({ ok: false, error: 'native timeout' });
-        }
-      }, 60000);
     });
   }
 
@@ -49,11 +51,7 @@
       const message = event.data;
       if (!message || typeof message !== 'object') return;
       if (message.type === 'response') {
-        const resolve = pending.get(message.id);
-        if (resolve) {
-          pending.delete(message.id);
-          resolve(message.result);
-        }
+        finishRequest(message.id, message.result);
         return;
       }
       if (message.type === 'launcher-state') {

@@ -14,7 +14,7 @@ namespace NovaGameSpace;
 
 public partial class MainWindow : Window
 {
-    private readonly Task<(LauncherService Launcher, NativeBridge Bridge)> _startup;
+    private Task<(LauncherService Launcher, NativeBridge Bridge)>? _startup;
     private bool _initializing;
     private readonly System.Windows.Threading.DispatcherTimer _startupWatch = new() { Interval = TimeSpan.FromSeconds(25) };
     private bool _awaitingFrame = true;
@@ -47,7 +47,7 @@ public partial class MainWindow : Window
             }
         };
         Closed += (_, _) => _startupWatch.Stop();
-        Loaded += OnLoaded;
+        Loaded += async (_, _) => await InitializeShellAsync();
         Closing += OnClosing;
     }
 
@@ -100,7 +100,7 @@ public partial class MainWindow : Window
             return (launcher, bridge);
         });
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async Task InitializeShellAsync()
     {
         if (_initializing) return;
         _initializing = true;
@@ -109,7 +109,7 @@ public partial class MainWindow : Window
         {
             // Let Show() finish even if the worker won the race.
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            (Launcher, Bridge) = await _startup;
+            (Launcher, Bridge) = await (_startup ??= PrepareStartupAsync(Store, Media));
 
             // Native-mode shortcut: the bundled Magpie owns its own hotkey,
             // but the built-in borderless path needs one registered here.
@@ -189,6 +189,16 @@ public partial class MainWindow : Window
                 }
             });
         }
+        catch (LibraryLoadException ex)
+        {
+            // No bridge, hotkeys or daily backup have been installed yet.
+            _startup = null;
+            _initializing = false;
+            var help = ex.InnerException is IOException or UnauthorizedAccessException
+                ? "请检查文件是否被占用，关闭占用它的程序后点「重新加载」。"
+                : "请检查文件是否完整、版本是否匹配，或从备份恢复后点「重新加载」。";
+            ShowStartupHelp("暂时无法读取游戏库", "原文件已保留。" + help + "\n" + AppPaths.LibraryFile);
+        }
         catch (Exception ex)
         {
             Log.Error("startup", ex);
@@ -247,16 +257,21 @@ public partial class MainWindow : Window
         StartupArt.Visibility = StartupActivity.Visibility = Visibility.Collapsed;
         StartupTitle.Text = title;
         StartupMessage.Text = message;
-        StartupRetry.Visibility = _shellRequested ? Visibility.Visible : Visibility.Collapsed;
+        StartupRetry.Visibility = _shellRequested || _startup == null ? Visibility.Visible : Visibility.Collapsed;
         StartupHelp.Visibility = Visibility.Visible;
         Log.Stage("startup help shown");
     }
 
-    private void RetryShell(object sender, RoutedEventArgs e)
+    private async void RetryShell(object sender, RoutedEventArgs e)
     {
-        if (!_awaitingFrame || !_shellRequested) return;
+        if (!_awaitingFrame || (!_shellRequested && _startup != null)) return;
         StartupHelp.Visibility = Visibility.Collapsed;
         StartupArt.Visibility = StartupActivity.Visibility = Visibility.Visible;
+        if (!_shellRequested)
+        {
+            await InitializeShellAsync();
+            return;
+        }
         try { NavigateShell(); }
         catch (Exception ex) { ShowStartupHelp("重新加载失败", "请退出后再试。\n\n" + ex.Message); }
     }

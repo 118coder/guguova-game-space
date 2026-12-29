@@ -98,19 +98,22 @@ public sealed partial class NativeBridge
         var path = GetString(args, "path");
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return new { ok = false, error = "找不到头像图片" };
+        using var media = new MediaRollback();
+        media.Track(Path.Combine(AppPaths.Media, "avatar", "avatar.png"));
         var relative = _media.ImportAvatar(path);
         if (string.IsNullOrWhiteSpace(relative))
             return new { ok = false, error = "无法读取这张图片" };
-        _store.Library.Settings.AvatarFile = relative;
-        _store.Save();
+        if (!_store.TryUpdateSettings(next => next.AvatarFile = relative))
+            return new { ok = false, error = "无法保存头像" };
+        media.Commit();
         return new { ok = true, avatarFile = relative };
     }
 
     private object ClearAvatar()
     {
-        _store.Library.Settings.AvatarFile = null;
+        if (!_store.TryUpdateSettings(next => next.AvatarFile = null))
+            return new { ok = false, error = "无法清除头像" };
         _media.ClearAvatar();
-        _store.Save();
         return new { ok = true };
     }
 
