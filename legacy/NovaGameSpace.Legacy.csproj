@@ -25,7 +25,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\src\assets\startup.png" LogicalName="NOVA.Startup.png" />
+    <!-- A packaged build already has this fallback in NOVA.Assets.zip. -->
+    <EmbeddedResource Include="..\src\assets\startup.png" LogicalName="NOVA.Startup.png" Condition="!Exists('embedded\assets.zip')" />
     <EmbeddedResource Include="..\build\startup-card.png" LogicalName="NOVA.Startup.Card.png" />
     <EmbeddedResource Include="..\build\startup\palette.txt" LogicalName="NOVA.Startup.Palette" />
     <EmbeddedResource Include="..\build\startup\*.card.png" WithCulture="false" LogicalName="NOVA.Startup.%(Filename)%(Extension)" />
@@ -89,14 +90,6 @@
       <AssemblyMetadata Include="NOVA.Assets.zip" Value="$(NovaAssetsHash)" Condition="'$(NovaAssetsHash)' != ''" />
       <AssemblyMetadata Include="NOVA.Engine.zip" Value="$(NovaEngineHash)" Condition="'$(NovaEngineHash)' != ''" />
     </ItemGroup>
-  </Target>
-
-  <Target Name="StageCosturaNative" BeforeTargets="CoreCompile">
-    <MakeDir Directories="$(MSBuildProjectDirectory)\costura64" />
-    <Copy SourceFiles="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll"
-          DestinationFiles="$(MSBuildProjectDirectory)\costura64\WebView2Loader.dll"
-          SkipUnchangedFiles="true"
-          Condition="Exists('$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll')" />
   </Target>
 
   <ItemGroup>

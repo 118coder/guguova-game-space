@@ -3527,6 +3527,9 @@
   }
 
   function buildBackdrop() {
+    // A previous game's pending image load must not reappear after hiding it.
+    backdropToken += 1;
+    activeLayer = 0;
     els.sceneStack.innerHTML = '';
     backdropLayers.length = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -3541,7 +3544,7 @@
       backdropLayers.push(layer);
     }
     if (backdropLayers[0]) backdropLayers[0].classList.add('is-active');
-    const game = currentGame();
+    const game = stageGame();
     publishHeroVar(game);
     const image = $('img', backdropLayers[0]);
     if (image) {
@@ -3925,6 +3928,7 @@
   }
 
   function renderHero(game, animate = true) {
+    document.title = game ? `${game.zh || game.name} · GUGUOVA 游戏空间` : 'GUGUOVA · 游戏空间';
     if (els.homeEngineBtn) els.homeEngineBtn.hidden = !game;
     syncHeroScaleRow();
     const status = heroStatus(game);
@@ -4014,9 +4018,8 @@
 
   /** The title the home stage is allowed to show.
    *
-   *  `state.index` can legitimately point at a hidden entry: its detail sheet
-   *  is the only place it can be unhidden, and every id-addressed jump lands
-   *  there. The stage is a different matter — a hidden game has no tile, so
+   *  `state.index` may point at a hidden entry while viewing its details
+   *  or when the entire shelf is hidden. A hidden game has no tile, so
    *  drawing it left the hero advertising something the shelf had just
    *  removed, and with every game hidden the hero claimed one game while the
    *  dock said "0 款" (both self-contradictory, see §1.41.5). Only the detail
@@ -4062,7 +4065,6 @@
     if (!options.initial) setBackdrop(game);
     renderHero(game, options.animate !== false);
     updateRail();
-    document.title = `${game.zh || game.name} · GUGUOVA 游戏空间`;
 
     if (options.scroll) centerTile(wrapped);
     if (options.sound) audio.move(wrapped > previous ? 1 : -1);
@@ -4478,6 +4480,19 @@
     els.libGrid.style.display = list.length ? '' : 'none';
     els.clearFilters.textContent = '清除筛选';
     state.libEmptyAction = 'clear';
+    if (!list.length) {
+      const allHidden = state.libFilter === 'all' && !state.libQuery.trim() && shelfCount() === 0;
+      const noneHidden = state.libFilter === 'hidden' && !state.games.some(game => game.hidden);
+      els.libEmptyTitle.textContent = allHidden ? '所有游戏都已隐藏' : noneHidden ? '没有隐藏的游戏' : '没有找到游戏';
+      els.libEmptyText.textContent = allHidden ? '在「隐藏」里右键点击游戏，选择「取消隐藏」即可恢复。'
+        : noneHidden ? '在游戏库里右键点击游戏，可以选择「隐藏游戏」。' : '试试其他关键词，或切换筛选条件。';
+      if (allHidden) {
+        els.clearFilters.textContent = '查看隐藏的游戏';
+        state.libEmptyAction = 'show-hidden';
+      } else if (noneHidden) {
+        els.clearFilters.textContent = '查看全部游戏';
+      }
+    }
 
     /* An empty result that only fails because the matching games are hidden
        is not a failed search — say so and offer the one click that shows
@@ -4770,7 +4785,7 @@
 
   function syncHeroScaleRow() {
     if (!els.homeScaleRow) return;
-    const game = currentGame();
+    const game = stageGame();
     const disabled = state.settings.scalingEngine === 'off';
     els.homeScaleRow.hidden = !game;
     els.homeScaleRow.disabled = disabled;
@@ -4852,23 +4867,33 @@
     }
   }
 
-  async function toggleManageHidden() {
+  const pendingHidden = new Set();
+
+  function toggleManageHidden() {
     const game = currentGame();
-    if (!game) return;
-    const next = !game.hidden;
-    game.hidden = next;
-    syncManageHiddenRow();
-    audio.toggle();
-    const result = await call('updateGame', { id: game.id, hidden: next });
-    if (!result || !result.ok) {
-      game.hidden = !next;
-      syncManageHiddenRow();
+    if (game) return setGameHidden(game.id, !game.hidden);
+  }
+
+  // A library card need not be the home selection. Commit only the requested
+  // field, after the host saved it, and ignore repeat clicks during the write.
+  async function setGameHidden(id, next) {
+    const target = findGame(id);
+    if (!target || !!target.hidden === next || pendingHidden.has(id)) return;
+    pendingHidden.add(id);
+    const result = await call('updateGame', { id, hidden: next });
+    pendingHidden.delete(id);
+    if (!result?.ok) {
       audio.error();
       toast(result?.error || '无法保存隐藏设置', 'alert');
       return;
     }
-    if (result.game) Object.assign(game, result.game);
-    syncManageHiddenRow();
+    const game = findGame(id);
+    if (!game) return;
+    game.hidden = next;
+    if (state.overlay === 'details') {
+      audio.toggle();
+      syncManageHiddenRow();
+    }
     // Take the tile off the shelf right away; waiting for the next library
     // rebuild left a hidden game sitting in the home strip.
     rebuildAfterLibraryChange(false);
@@ -9028,7 +9053,7 @@
     /* The detail sheet is already that game's page: an entry that reopens the
        same sheet can only be a dead no-op, so it is left out there. */
     const inDetails = state.overlay === 'details';
-    const gameForMenu = scopedGame || (inLibrary ? null : currentGame());
+    const gameForMenu = scopedGame || (inLibrary ? null : stageGame());
 
     const theme = window.NovaTheme && window.NovaTheme.find(state.theme);
     items.push({ label: theme ? `界面主题 · ${theme.name}` : '界面主题', icon: 'spark', action: openAppearance });
@@ -9062,6 +9087,14 @@
     items.push({ separator: true });
     items.push({ label: state.fullscreen ? '退出全屏' : '全屏', key: 'F', icon: 'fullscreen', action: () => toggleFullscreen() });
     items.push({ label: '睡眠模式', icon: 'moon', action: enterSleep });
+    if (inLibrary && !state.overlay && libCard && scopedGame) {
+      const { id, hidden } = scopedGame;
+      items.push({
+        label: hidden ? '取消隐藏' : '隐藏游戏',
+        icon: hidden ? 'eye' : 'eye-off',
+        action: () => setGameHidden(id, !hidden)
+      });
+    }
     items.push({ separator: true });
     items.push({ label: '打开数据文件夹', icon: 'folder', action: () => call('openDataFolder') });
     return items;
@@ -9142,6 +9175,7 @@
 
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         closeContextMenu();
         return;
       }
@@ -9808,10 +9842,11 @@
        soon as the sheet closed (user report). Only the backdrop waits, because
        repainting it under an open sheet is wasted work. */
     renderHero(game, false);
-    if (game && !state.overlay) {
-      // Editing can change hero framing without changing the image URL,
-      // so re-apply the crop on the background layer too.
-      setBackdrop(game);
+    if (!state.overlay) {
+      applyAccent(game);
+      // The last hidden game must also leave the background and theme art.
+      if (game) setBackdrop(game);
+      else buildBackdrop();
     }
     document.body.classList.toggle('is-empty', shelfCount() === 0);
     if (state.view === 'library') renderLibrary();
@@ -11418,7 +11453,7 @@
       cover.style.setProperty('--startup-paper', art.paper);
       cover.style.setProperty('--startup-frame', art.frame);
       cover.style.padding = '0';
-      cover.src = `assets/startup/${art.id}.png`;
+      cover.src = `assets/startup/${art.id}.${art.jpeg === true ? 'jpg' : 'png'}`;
     } else fallback();
     document.body.classList.add('native-starting');
     document.body.append(cover);
@@ -11494,7 +11529,7 @@
     bindIdleSwitch();
     initThemedSelects();
     document.body.classList.toggle('is-empty', shelfCount() === 0);
-    applyAccent(currentGame());
+    applyAccent(stageGame());
     // Every game hidden is the same empty shelf as no game at all; the stage
     // helper also keeps a hidden entry off the hero (§1.41.5).
     renderHero(stageGame(), false);
@@ -11504,7 +11539,6 @@
     renderNotifications();
     syncInputStatus(null);
     setNav('home');
-    document.title = currentGame() ? `${currentGame().zh || currentGame().name} · GUGUOVA 游戏空间` : 'GUGUOVA · 游戏空间';
 
     if (hasBridge) {
       call('fullscreenState').then((result) => {
@@ -11512,7 +11546,7 @@
       });
     }
 
-    if (currentGame()) setBackdrop(currentGame(), true);
+    if (stageGame()) setBackdrop(stageGame(), true);
 
     /* An interrupted upgrade (blocked script, closed mid-swap, reboot) leaves
        its package behind. The panel already knows how to finish it — surface

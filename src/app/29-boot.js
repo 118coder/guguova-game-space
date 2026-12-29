@@ -122,7 +122,7 @@
       cover.style.setProperty('--startup-paper', art.paper);
       cover.style.setProperty('--startup-frame', art.frame);
       cover.style.padding = '0';
-      cover.src = `assets/startup/${art.id}.png`;
+      cover.src = `assets/startup/${art.id}.${art.jpeg === true ? 'jpg' : 'png'}`;
     } else fallback();
     document.body.classList.add('native-starting');
     document.body.append(cover);
@@ -198,7 +198,7 @@
     bindIdleSwitch();
     initThemedSelects();
     document.body.classList.toggle('is-empty', shelfCount() === 0);
-    applyAccent(currentGame());
+    applyAccent(stageGame());
     // Every game hidden is the same empty shelf as no game at all; the stage
     // helper also keeps a hidden entry off the hero (§1.41.5).
     renderHero(stageGame(), false);
@@ -208,7 +208,6 @@
     renderNotifications();
     syncInputStatus(null);
     setNav('home');
-    document.title = currentGame() ? `${currentGame().zh || currentGame().name} · GUGUOVA 游戏空间` : 'GUGUOVA · 游戏空间';
 
     if (hasBridge) {
       call('fullscreenState').then((result) => {
@@ -216,7 +215,7 @@
       });
     }
 
-    if (currentGame()) setBackdrop(currentGame(), true);
+    if (stageGame()) setBackdrop(stageGame(), true);
 
     /* An interrupted upgrade (blocked script, closed mid-swap, reboot) leaves
        its package behind. The panel already knows how to finish it — surface

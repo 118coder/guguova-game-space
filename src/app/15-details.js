@@ -201,7 +201,7 @@
 
   function syncHeroScaleRow() {
     if (!els.homeScaleRow) return;
-    const game = currentGame();
+    const game = stageGame();
     const disabled = state.settings.scalingEngine === 'off';
     els.homeScaleRow.hidden = !game;
     els.homeScaleRow.disabled = disabled;
@@ -283,23 +283,33 @@
     }
   }
 
-  async function toggleManageHidden() {
+  const pendingHidden = new Set();
+
+  function toggleManageHidden() {
     const game = currentGame();
-    if (!game) return;
-    const next = !game.hidden;
-    game.hidden = next;
-    syncManageHiddenRow();
-    audio.toggle();
-    const result = await call('updateGame', { id: game.id, hidden: next });
-    if (!result || !result.ok) {
-      game.hidden = !next;
-      syncManageHiddenRow();
+    if (game) return setGameHidden(game.id, !game.hidden);
+  }
+
+  // A library card need not be the home selection. Commit only the requested
+  // field, after the host saved it, and ignore repeat clicks during the write.
+  async function setGameHidden(id, next) {
+    const target = findGame(id);
+    if (!target || !!target.hidden === next || pendingHidden.has(id)) return;
+    pendingHidden.add(id);
+    const result = await call('updateGame', { id, hidden: next });
+    pendingHidden.delete(id);
+    if (!result?.ok) {
       audio.error();
       toast(result?.error || '无法保存隐藏设置', 'alert');
       return;
     }
-    if (result.game) Object.assign(game, result.game);
-    syncManageHiddenRow();
+    const game = findGame(id);
+    if (!game) return;
+    game.hidden = next;
+    if (state.overlay === 'details') {
+      audio.toggle();
+      syncManageHiddenRow();
+    }
     // Take the tile off the shelf right away; waiting for the next library
     // rebuild left a hidden game sitting in the home strip.
     rebuildAfterLibraryChange(false);

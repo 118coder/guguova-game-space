@@ -7,7 +7,9 @@ Windows 8.1；系统判定会自动切到 `safe` 档。
 ## 构建
 
 ```bash
-# 需要 .NET SDK 7 + .NET Framework 4.8 Developer Pack
+# 需要 .NET SDK 7 + .NET Framework 4.8 Developer Pack、Python 和 Pillow
+# 复现相同的启动图编码请固定 Pillow、libjpeg-turbo 和 zlib 版本
+python -m pip install Pillow==12.3.0
 bash tools/build-legacy.sh             # Release
 bash tools/build-legacy.sh Debug       # Debug
 ```
@@ -15,7 +17,8 @@ bash tools/build-legacy.sh Debug       # Debug
 `legacy/global.json` 把 SDK 固定为 7.0.401。**不要**从仓库根目录直接
 `dotnet build legacy/NovaGameSpace.Legacy.csproj`（会用 SDK 10 的 WPF 编译器）。
 `build-legacy.sh` 会先把 `src/` + `themes/` 打成内嵌 zip，再构建单文件 exe。
-构建产物：`legacy/bin/<Config>/net48/NovaGameSpace-Legacy.exe`。
+内嵌包保留默认星核 PNG，其余启动大图在原尺寸下按压缩后大小选用 PNG 或 JPEG（4:4:4）。
+原始 PNG、小窗和外部资源目录不变。构建产物为 `legacy/bin/<Config>/net48/GUGUOVA.exe`。
 
 发布时 `tools/package-release.py` 产出：
 

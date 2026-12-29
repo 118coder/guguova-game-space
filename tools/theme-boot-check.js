@@ -28,7 +28,7 @@ function probe() {
     if (method === 'boot') {
       Object.assign(result.settings, { theme: id, calm: query.has('calm'), reduceMotion: false });
       if (test !== 'legacy' && id !== 'nova') {
-        result.startupArt = { id, paper: query.get('paper'), frame: query.get('frame') };
+        result.startupArt = { id, paper: query.get('paper'), frame: query.get('frame'), jpeg: query.has('jpeg') };
       }
       if (test === 'legacy') delete result.themeIntro;
       else result.themeIntro = query.get('intro');
@@ -62,8 +62,8 @@ function probe() {
       const style = cover && getComputedStyle(cover);
       // A full-screen <img> alone does not prove the artwork scales: the old
       // object-fit:none left the small native card floating in a blank window.
-      state.visibleCover = !!(cover?.complete && cover.naturalWidth >= innerWidth &&
-        cover.naturalHeight >= innerHeight && style.objectFit === 'contain' &&
+      state.visibleCover = !!(cover?.complete && cover.naturalWidth === 2048 && cover.naturalHeight === 1280 &&
+        cover.naturalWidth >= innerWidth && cover.naturalHeight >= innerHeight && style.objectFit === 'contain' &&
         rect.width >= innerWidth - 1 && rect.height >= innerHeight - 1 &&
         style.opacity === '1' && !state.frames.length);
     }
@@ -95,6 +95,8 @@ const palette = fs.readFileSync(path.join(ROOT, 'build/startup/palette.txt'), 'u
 async function runCase(cdp, origin, theme, test = 'normal', calm = false) {
   const query = new URLSearchParams({ theme: theme.id, intro: theme.intro || 'gilded', test });
   const [,paper,frame] = palette.find(row => row[0] === theme.id);
+  const jpeg = fs.existsSync(path.join(ROOT, 'src/assets/startup', theme.id + '.jpg'));
+  if (jpeg) query.set('jpeg', '1');
   query.set('paper', '#' + paper);
   query.set('frame', '#' + frame);
   if (calm) query.set('calm', '1');
@@ -123,7 +125,7 @@ async function runCase(cdp, origin, theme, test = 'normal', calm = false) {
   assert.deepEqual(result.milestones, ['shellFrame', 'homeReady'], 'cover handoff must precede interactive home, once');
   assert.equal(result.visibleCover, true, 'high-resolution cover not fitted before intro');
   const original = theme.id === 'nova' || test === 'legacy';
-  assert.equal(result.coverPath, original ? '/src/assets/startup.png' : `/src/assets/startup/${theme.id}.png`);
+  assert.equal(result.coverPath, original ? '/src/assets/startup.png' : `/src/assets/startup/${theme.id}.${jpeg ? 'jpg' : 'png'}`);
   assert.equal(result.coverPaper, original ? '' : '#' + paper);
   assert.deepEqual(result.errors, [], 'renderer error');
   assert.deepEqual(result.writes, [], 'boot must not overwrite the saved theme');

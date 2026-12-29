@@ -60,10 +60,15 @@ internal static class StartupScreen
     {
         var assembly = typeof(StartupScreen).Assembly;
         var id = StartupTheme.Current.Id;
-        if (id != "nova")
+        if (!compact)
         {
-            var stream = compact ? assembly.GetManifestResourceStream($"NOVA.Startup.{id}.card.png") : OpenPlate(id);
-            if (stream != null) return stream;
+            var plate = OpenPlate(id);
+            if (plate != null) return plate;
+        }
+        else if (id != "nova")
+        {
+            var card = assembly.GetManifestResourceStream($"NOVA.Startup.{id}.card.png");
+            if (card != null) return card;
         }
         return assembly.GetManifestResourceStream(compact ? "NOVA.Startup.Card.png" : "NOVA.Startup.png")
             ?? throw new FileNotFoundException("Embedded startup image missing");
@@ -74,13 +79,15 @@ internal static class StartupScreen
     {
         var assembly = typeof(StartupScreen).Assembly;
 #if NETFRAMEWORK
-        // Keep the full-size PNG once in the existing package. Read just its
+        // Keep each full-size plate once in the existing package. Read just its
         // entry for WPF, without waiting for extraction or touching the other
         // themes. The renderer later gets precisely those bytes as a local file.
         using var source = assembly.GetManifestResourceStream("NOVA.Assets.zip");
         if (source == null) return null;
         using var zip = new System.IO.Compression.ZipArchive(source);
-        var entry = zip.GetEntry($"src/assets/startup/{id}.png");
+        var entry = id == "nova" ? null : zip.GetEntry($"src/assets/startup/{id}.jpg")
+            ?? zip.GetEntry($"src/assets/startup/{id}.png");
+        entry ??= zip.GetEntry("src/assets/startup.png");
         if (entry == null) return null;
         using var input = entry.Open();
         var result = new MemoryStream((int)entry.Length);

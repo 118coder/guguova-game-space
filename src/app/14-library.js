@@ -197,6 +197,19 @@
     els.libGrid.style.display = list.length ? '' : 'none';
     els.clearFilters.textContent = '清除筛选';
     state.libEmptyAction = 'clear';
+    if (!list.length) {
+      const allHidden = state.libFilter === 'all' && !state.libQuery.trim() && shelfCount() === 0;
+      const noneHidden = state.libFilter === 'hidden' && !state.games.some(game => game.hidden);
+      els.libEmptyTitle.textContent = allHidden ? '所有游戏都已隐藏' : noneHidden ? '没有隐藏的游戏' : '没有找到游戏';
+      els.libEmptyText.textContent = allHidden ? '在「隐藏」里右键点击游戏，选择「取消隐藏」即可恢复。'
+        : noneHidden ? '在游戏库里右键点击游戏，可以选择「隐藏游戏」。' : '试试其他关键词，或切换筛选条件。';
+      if (allHidden) {
+        els.clearFilters.textContent = '查看隐藏的游戏';
+        state.libEmptyAction = 'show-hidden';
+      } else if (noneHidden) {
+        els.clearFilters.textContent = '查看全部游戏';
+      }
+    }
 
     /* An empty result that only fails because the matching games are hidden
        is not a failed search — say so and offer the one click that shows

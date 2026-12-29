@@ -93,6 +93,7 @@
   }
 
   function renderHero(game, animate = true) {
+    document.title = game ? `${game.zh || game.name} · GUGUOVA 游戏空间` : 'GUGUOVA · 游戏空间';
     if (els.homeEngineBtn) els.homeEngineBtn.hidden = !game;
     syncHeroScaleRow();
     const status = heroStatus(game);
@@ -182,9 +183,8 @@
 
   /** The title the home stage is allowed to show.
    *
-   *  `state.index` can legitimately point at a hidden entry: its detail sheet
-   *  is the only place it can be unhidden, and every id-addressed jump lands
-   *  there. The stage is a different matter — a hidden game has no tile, so
+   *  `state.index` may point at a hidden entry while viewing its details
+   *  or when the entire shelf is hidden. A hidden game has no tile, so
    *  drawing it left the hero advertising something the shelf had just
    *  removed, and with every game hidden the hero claimed one game while the
    *  dock said "0 款" (both self-contradictory, see §1.41.5). Only the detail
@@ -230,7 +230,6 @@
     if (!options.initial) setBackdrop(game);
     renderHero(game, options.animate !== false);
     updateRail();
-    document.title = `${game.zh || game.name} · GUGUOVA 游戏空间`;
 
     if (options.scroll) centerTile(wrapped);
     if (options.sound) audio.move(wrapped > previous ? 1 : -1);

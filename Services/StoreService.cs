@@ -190,7 +190,22 @@ public sealed class StoreService
         }
     }
 
-    public void Save()
+    public void Save() => TrySave();
+
+    internal bool TrySetHidden(GameEntry game, bool hidden)
+    {
+        lock (_gate)
+        {
+            if (!_library.Games.Contains(game)) return false;
+            var previous = game.Hidden;
+            game.Hidden = hidden;
+            if (TrySave()) return true;
+            game.Hidden = previous;
+            return false;
+        }
+    }
+
+    private bool TrySave()
     {
         lock (_gate)
         {
@@ -202,10 +217,12 @@ public sealed class StoreService
                 if (File.Exists(AppPaths.LibraryFile)) File.Replace(temp, AppPaths.LibraryFile, null);
                 else File.Move(temp, AppPaths.LibraryFile);
                 StartupTheme.Remember(_library.Settings.Theme);
+                return true;
             }
             catch (Exception ex)
             {
                 Log.Error("save library", ex);
+                return false;
             }
         }
     }
