@@ -22,23 +22,25 @@
   let requestSeq = 0;
   const pending = new Map();
 
+  function finishRequest(id, result) {
+    const request = pending.get(id);
+    if (!request) return;
+    pending.delete(id);
+    clearTimeout(request.timer);
+    request.resolve(result);
+  }
+
   function call(method, args = {}) {
     if (!hasBridge) return Promise.resolve(null);
     const id = `r${++requestSeq}`;
     return new Promise((resolve) => {
-      pending.set(id, resolve);
+      const timer = setTimeout(() => finishRequest(id, { ok: false, error: 'native timeout' }), 60000);
+      pending.set(id, { resolve, timer });
       try {
         bridge.postMessage(JSON.stringify({ id, method, args }));
       } catch (error) {
-        pending.delete(id);
-        resolve({ ok: false, error: String(error) });
+        finishRequest(id, { ok: false, error: String(error) });
       }
-      setTimeout(() => {
-        if (pending.has(id)) {
-          pending.delete(id);
-          resolve({ ok: false, error: 'native timeout' });
-        }
-      }, 60000);
     });
   }
 
@@ -49,11 +51,7 @@
       const message = event.data;
       if (!message || typeof message !== 'object') return;
       if (message.type === 'response') {
-        const resolve = pending.get(message.id);
-        if (resolve) {
-          pending.delete(message.id);
-          resolve(message.result);
-        }
+        finishRequest(message.id, message.result);
         return;
       }
       if (message.type === 'launcher-state') {
@@ -3260,47 +3258,6 @@
     els.profileBtn.setAttribute('aria-expanded', 'false');
   }
 
-  let saveTimer = null;
-  function saveSettings() {
-    if (!hasBridge) return;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      call('saveSettings', {
-        currentGameId: currentGame()?.id || null,
-        sound: state.settings.sound,
-        reduceMotion: state.settings.reduceMotion,
-        styleMode: state.settings.styleMode,
-        typeSeed: state.settings.typeSeed,
-        calm: state.settings.calm,
-        layout: state.layout,
-        closeToTray: state.settings.closeToTray,
-        autoBackup: state.settings.autoBackup,
-        unifiedSfx: !!state.settings.unifiedSfx,
-        librarySort: state.settings.librarySort,
-        librarySortDir: state.settings.librarySortDir || '',
-        libraryTagCount: Math.min(3, Math.max(1, Number(state.settings.libraryTagCount) || 3)),
-        scaleDelaySeconds: Math.min(120, Math.max(0, Number(state.settings.scaleDelaySeconds) || 0)),
-        scaleMode: state.settings.scaleMode === 'factor' ? 'factor' : 'fullscreen',
-        scaleFactor: Math.min(10, Math.max(1.1, Number(state.settings.scaleFactor) || 2)),
-        scaleSizePreset: String(state.settings.scaleSizePreset || 'f:2'),
-        scaleWindowW: Math.min(7680, Math.max(160, Math.round(Number(state.settings.scaleWindowW) || 1280))),
-        scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(state.settings.scaleWindowH) || 720))),
-        scaleAlgorithm: state.settings.scaleAlgorithm || '',
-        minimizeOnLaunch: state.settings.minimizeOnLaunch !== false,
-        launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
-          Math.round(Number(state.settings.launcherKillTimeoutMinutes) || 30))),
-        scalingEngine: state.settings.scalingEngine || 'auto',
-        magpiePath: state.settings.magpiePath || null,
-        scalingHotkey: state.settings.scalingHotkey || 3137,
-        autoStartEngine: state.settings.autoStartEngine === true,
-        startupFullscreen: state.settings.startupFullscreen === true,
-        idlePauseMinutes: Number.isFinite(state.settings.idlePauseMinutes) ? state.settings.idlePauseMinutes : 10,
-        autoCheckUpdates: state.settings.autoCheckUpdates === true,
-        shareTint: state.settings.shareTint === true
-      });
-    }, 180);
-  }
-
 /* ============================================================
    APP PART 10 · accent —— 强调色解算（可读对比度、CTA 底字配对）+ 背景层 BACKDROP
    这是 src/app/ 分片之一：由 tools/build-app.js 按文件名序拼回 src/app.js。
@@ -4713,8 +4670,7 @@
     els.detailPath.title = game.exePath || '';
     els.revealBtn.hidden = !game.exists;
 
-    els.detailFav.classList.toggle('active', !!game.favorite);
-    els.detailFav.setAttribute('aria-pressed', String(!!game.favorite));
+    syncDetailFavorite(game);
 
     updatePrimaryButton(els.detailPlay, els.detailPlayLabel, game);
     updateDetailStatus(game);
@@ -4795,26 +4751,28 @@
     syncEngineScaleRow();
   }
 
-  async function toggleHeroScale() {
+  const pendingScale = new Set();
+  async function toggleGameScale(event) {
     const game = currentGame();
-    if (!game || state.settings.scalingEngine === 'off') return;
+    if (!game || state.settings.scalingEngine === 'off' || pendingScale.has(game.id)) return;
+    const fromDetails = event.currentTarget === els.detailScaleRow;
     const next = !fullscreenScaleFor(game);
-    game.fullscreenScale = next;
-    syncHeroScaleRow();
-    syncDetailScaleRow();
-    audio.toggle();
+    pendingScale.add(game.id);
     const result = await call('updateGame', { id: game.id, fullscreenScale: next });
-    if (!result || !result.ok) {
-      game.fullscreenScale = null;
-      syncHeroScaleRow();
-      syncDetailScaleRow();
+    pendingScale.delete(game.id);
+    if (!result?.ok) {
       audio.error();
       toast(result?.error || '无法保存这款游戏的缩放开关', 'alert');
       return;
     }
-    if (result.game) Object.assign(game, result.game);
+    const target = findGame(game.id);
+    if (!target) return;
+    target.fullscreenScale = next;
     syncHeroScaleRow();
     syncDetailScaleRow();
+    audio.toggle();
+    if (fromDetails && currentGame()?.id === game.id)
+      toast(next ? '已为这款游戏开启缩放' : '已为这款游戏关闭缩放', 'fullscreen');
   }
 
   function syncDetailScaleRow() {
@@ -4831,26 +4789,6 @@
         : `${explicit ? '只对这款游戏' : '跟随默认'} · ${fullscreenScaleFor(game) ? '已开启' : '已关闭'}`;
     }
     syncEngineScaleRow();
-  }
-
-  async function toggleDetailScale() {
-    const game = currentGame();
-    if (!game) return;
-    const next = !fullscreenScaleFor(game);
-    game.fullscreenScale = next;
-    syncDetailScaleRow();
-    audio.toggle();
-    const result = await call('updateGame', { id: game.id, fullscreenScale: next });
-    if (!result || !result.ok) {
-      game.fullscreenScale = null;
-      syncDetailScaleRow();
-      audio.error();
-      toast(result?.error || '无法保存这款游戏的缩放开关', 'alert');
-      return;
-    }
-    if (result.game) Object.assign(game, result.game);
-    syncDetailScaleRow();
-    toast(next ? '这款游戏：开启缩放' : '这款游戏：关闭缩放', 'fullscreen');
   }
 
   /* ---------- hidden game ---------- */
@@ -4940,18 +4878,33 @@
     }
   }
 
+  function syncDetailFavorite(game) {
+    els.detailFav.classList.toggle('active', !!game.favorite);
+    els.detailFav.setAttribute('aria-pressed', String(!!game.favorite));
+  }
+
+  const pendingFavorites = new Set();
+  const pendingRemovals = new Set();
+
   async function toggleFavorite(game) {
-    if (!game) return;
-    const result = await call('setFavorite', { id: game.id });
-    if (result && result.ok) {
-      game.favorite = result.favorite;
-    } else {
-      game.favorite = !game.favorite;
+    if (!game || pendingFavorites.has(game.id) || pendingRemovals.has(game.id)) return;
+    const { id } = game;
+    pendingFavorites.add(id);
+    const result = await call('setFavorite', { id, favorite: !game.favorite });
+    pendingFavorites.delete(id);
+
+    // The library may have reloaded or the user may be looking at another game.
+    const target = findGame(id);
+    if (!target) return;
+    if (!result?.ok || typeof result.favorite !== 'boolean') {
+      audio.error();
+      toast(result?.error || '无法保存收藏设置', 'alert');
+      return;
     }
-    els.detailFav.classList.toggle('active', game.favorite);
-    els.detailFav.setAttribute('aria-pressed', String(game.favorite));
+    target.favorite = result.favorite;
+    if (state.overlay === 'details' && currentGame()?.id === id) syncDetailFavorite(target);
     audio.select();
-    toast(game.favorite ? `已收藏《${shortName(game)}》` : `已取消收藏《${shortName(game)}》`, 'heart');
+    toast(target.favorite ? `已收藏《${shortName(target)}》` : `已取消收藏《${shortName(target)}》`, 'heart');
     if (state.view === 'library') renderLibrary();
     updateRail();
   }
@@ -5125,28 +5078,42 @@
     els.removeGameBtn.textContent = '从游戏库移除';
   }
 
-  async function handleRemoveGame() {
+  function handleRemoveGame() {
     const game = currentGame();
-    if (!game) return;
-    if (!state.removeArmed) {
-      state.removeArmed = true;
+    if (!game || pendingRemovals.has(game.id)) return;
+    if (state.removeArmed !== game.id) {
+      state.removeArmed = game.id;
       els.removeGameBtn.textContent = '再次点击确认移除';
       els.removeGameBtn.classList.add('is-confirming');
       clearTimeout(state.removeTimer);
       state.removeTimer = setTimeout(resetRemoveConfirm, 3200);
       return;
     }
-    const result = await call('deleteGame', { id: game.id });
-    if (!result || !result.ok) {
+    resetRemoveConfirm();
+    return removeGameFromLibrary(game.id);
+  }
+
+  async function removeGameFromLibrary(id) {
+    if (!findGame(id) || pendingRemovals.has(id)) return;
+    pendingRemovals.add(id);
+    const result = await call('deleteGame', { id });
+    pendingRemovals.delete(id);
+    if (!result?.ok) {
+      audio.error();
       toast(result?.error || '移除失败', 'alert');
       return;
     }
-    const index = state.games.findIndex((entry) => entry.id === game.id);
-    if (index >= 0) state.games.splice(index, 1);
-    state.running.delete(game.id);
-    state.launchers.delete(game.id);
-    if (state.index >= state.games.length) state.index = Math.max(0, state.games.length - 1);
-    closeDetails({ focus: false, sound: false });
+
+    // Closing hidden details can move the selection. Close only the removed
+    // game's sheet, then preserve any other selection across the splice.
+    const index = state.games.findIndex((entry) => entry.id === id);
+    if (index < 0) return;
+    if (state.overlay === 'editor' && state.editorId === id) closeEditor({ focus: false, sound: false });
+    if (state.overlay === 'details' && currentGame()?.id === id) closeDetails({ focus: false, sound: false });
+    const [game] = state.games.splice(index, 1);
+    if (index < state.index) state.index--;
+    state.running.delete(id);
+    state.launchers.delete(id);
     rebuildAfterLibraryChange();
     audio.select();
     toast(`已从游戏库移除《${shortName(game)}》`, 'check');
@@ -5537,6 +5504,87 @@
      SETTINGS · local identity, offline data, play history
      ============================================================ */
 
+  // Only these fields round-trip in a routine save. The native boot payload
+  // uses ScaleWindowWidth/Height in camel case, while saveSettings and older
+  // hosts use the short W/H names. Always keep the short names in UI state.
+  function preferenceFields(s) {
+    const scaleFactor = Math.min(10, Math.max(1.1, Number(s.scaleFactor) || 2));
+    const defaultPreset = [1.25, 1.5, 1.75, 2, 2.5, 3].includes(scaleFactor) ? `f:${scaleFactor}` : 'f:custom';
+    return {
+      sound: s.sound !== false,
+      reduceMotion: s.reduceMotion === true,
+      styleMode: s.styleMode === 'system' ? 'system' : 'adaptive',
+      typeSeed: Number.isFinite(s.typeSeed) ? s.typeSeed : 0,
+      calm: s.calm === true,
+      closeToTray: s.closeToTray === true,
+      autoBackup: s.autoBackup !== false,
+      unifiedSfx: s.unifiedSfx === true,
+      librarySort: s.librarySort || 'recent',
+      librarySortDir: s.librarySortDir === 'asc' || s.librarySortDir === 'desc'
+        ? s.librarySortDir : '',
+      libraryTagCount: Math.min(3, Math.max(1, Number(s.libraryTagCount) || 3)),
+      scaleDelaySeconds: Math.min(120, Math.max(0, Number(s.scaleDelaySeconds) || 0)),
+      scaleMode: s.scaleMode === 'factor' ? 'factor' : 'fullscreen',
+      scaleFactor,
+      scaleSizePreset: typeof s.scaleSizePreset === 'string' && s.scaleSizePreset
+        ? s.scaleSizePreset : defaultPreset,
+      scaleWindowW: Math.min(7680, Math.max(160, Math.round(Number(s.scaleWindowWidth ?? s.scaleWindowW) || 1280))),
+      scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(s.scaleWindowHeight ?? s.scaleWindowH) || 720))),
+      scaleAlgorithm: typeof s.scaleAlgorithm === 'string' ? s.scaleAlgorithm : '',
+      minimizeOnLaunch: s.minimizeOnLaunch !== false,
+      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+        Math.round(Number(s.launcherKillTimeoutMinutes) || 30))),
+      scalingEngine: ['auto', 'native', 'off'].includes(s.scalingEngine)
+        ? s.scalingEngine : 'auto',
+      magpiePath: s.magpiePath || null,
+      scalingHotkey: Number.isFinite(s.scalingHotkey) && s.scalingHotkey > 0
+        ? s.scalingHotkey : 3137,
+      autoStartEngine: s.autoStartEngine === true,
+      idlePauseMinutes: Number.isFinite(s.idlePauseMinutes)
+        ? Math.max(0, s.idlePauseMinutes) : 10,
+      startupFullscreen: s.startupFullscreen === true,
+      compatibilityTier: ['full', 'balanced', 'safe'].includes(s.compatibilityTier) ? s.compatibilityTier : 'auto',
+      autoCheckUpdates: s.autoCheckUpdates === true,
+      shareTint: s.shareTint === true
+    };
+  }
+
+  function settingsFromBoot(boot) {
+    const s = boot.settings || {};
+    return {
+      ...preferenceFields(s),
+      playername: s.playername || boot.userName || '玩家',
+      avatarFile: s.avatarFile || null,
+      theme: s.theme || 'nova',
+      layout: s.layout === 'rail' ? 'rail' : 'row',
+      developerMode: s.developerMode === true,
+      elevated: boot.elevated === true
+    };
+  }
+
+  let saveTimer = null;
+  function saveSettings() {
+    if (!hasBridge) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistSettings, 180);
+  }
+
+  async function persistSettings() {
+    // An immediate change (e.g. compatibility tier) includes any pending edits.
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const result = await call('saveSettings', {
+      ...preferenceFields(state.settings),
+      currentGameId: currentGame()?.id || null,
+      layout: state.layout
+    });
+    if (!result?.ok) {
+      toast(result?.error ? `设置保存失败：${result.error}` : '设置保存失败，请重试', 'alert');
+      return false;
+    }
+    return true;
+  }
+
   function formatBytes(bytes) {
     const value = Number(bytes) || 0;
     if (value < 1024) return `${value} B`;
@@ -5572,17 +5620,30 @@
   }
 
   async function changeCompatibilityTier() {
-    if (!els.settingsTier) return;
-    const value = els.settingsTier.value;
-    state.settings.compatibilityTier = value;
-    saveSettings();
-    const result = await call('getSystem', { tier: value });
-    if (result && result.ok && result.system) {
+    const control = els.settingsTier;
+    if (!control || control.disabled) return;
+    const previous = state.settings.compatibilityTier;
+    const value = control.value;
+    control.disabled = true;
+    try {
+      state.settings.compatibilityTier = value;
+      if (!await persistSettings()) {
+        state.settings.compatibilityTier = previous;
+        control.value = previous;
+        return;
+      }
+      const result = await call('getSystem', { tier: value });
+      if (!result?.ok || !result.system) {
+        toast('档位已保存，暂时无法应用，请重启后重试', 'alert');
+        return;
+      }
       state.system = result.system;
       applySystemTier(result.system);
       renderSettings();
       audio.select();
       toast(`效果档位 · ${result.system.tierLabel}`, 'check');
+    } finally {
+      control.disabled = false;
     }
   }
 
@@ -8644,58 +8705,67 @@
     const before = window.NovaTheme.activeId;
     const animate = !options.silent && before !== id && !state.settings.reduceMotion &&
       !(state.system && state.system.tier === 'safe');
-    if (animate) {
-      themeSwitching = true;
-      // Load the incoming theme's sounds before the curtain closes: the switch
-      // cue belongs to the theme being entered, not the one being left.
-      await audio.warmTheme(id, theme.sounds);
-      audio.theme();
-      await playThemeCurtain(theme);
-    }
-
-    let result = null;
+    // warmTheme replaces the live cues before the curtain closes. Keep the
+    // decoded buffers so a failed save can restore them without another fetch.
+    const previousCues = animate ? new Map(audio.themePools) : null;
+    let applied = false;
+    themeSwitching = true;
     try {
-      result = await window.NovaTheme.activate(id, options);
-    } finally {
-      if (!result || !result.ok) {
-        if (animate) { revealThemeCurtain(); themeSwitching = false; }
+      if (animate) {
+        await audio.warmTheme(id, theme.sounds);
+        audio.theme();
+        await playThemeCurtain(theme);
       }
-    }
-    if (!result || !result.ok) {
-      if (!options.silent) toast(result?.error || '主题加载失败', 'alert');
-      return;
-    }
 
-    state.theme = result.theme.id;
-    // Silent switches (restoring the saved theme at boot, or a fallback after
-    // a broken theme) still need that theme's launch cues from now on.
-    if (!animate) await audio.warmTheme(state.theme, result.theme.sounds);
-    if (!options.silent && before !== state.theme) recordThemeUse(state.theme);
-    renderThemes();
-    if (before !== state.theme) {
-      applyStyleModeUI();
-      applyAccent(currentGame());
-      refitLogos();
-      // A theme may rename fixed phrases (DUSK: 上次游玩 → 上次委托), so the
-      // hero and an open detail sheet must be repainted with the new lexicon.
-      if (stageGame()) renderHero(stageGame(), false);
-      if (state.overlay === 'details') populateDetails(currentGame());
-      if (state.appearanceEditing) requestAnimationFrame(layoutAppearanceCrop);
-      // The theme changes nav paddings and font metrics. Without this the
-      // sliding highlight keeps the previous width/offset until the next
-      // view switch, which reads as a white pill stuck over another tab.
-      setNav(state.view || document.documentElement.dataset.view || 'home', { instant: true });
-      setTimeout(() => { refitLogos(); setNav(document.documentElement.dataset.view || 'home', { instant: true }); }, 350);
-      audio.select();
-      if (!options.silent) toast(`界面主题 · ${result.theme.name}`, 'spark');
-    }
+      const result = await window.NovaTheme.activate(id, options);
+      if (!result?.ok) {
+        if (!options.silent) toast(result?.error || '主题加载失败', 'alert');
+        return;
+      }
 
-    if (animate) {
-      // Hold the curtain for two frames so the new styles are painted
-      // underneath before the shutter opens.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      revealThemeCurtain();
+      applied = true;
+      state.theme = result.theme.id;
+      if (options.persist !== false) state.settings.theme = state.theme;
+      // Silent switches (restoring the saved theme at boot, or a fallback after
+      // a broken theme) still need that theme's launch cues from now on.
+      if (!animate) await audio.warmTheme(state.theme, result.theme.sounds);
+      if (!options.silent && before !== state.theme) recordThemeUse(state.theme);
+      renderThemes();
+      if (before !== state.theme) {
+        applyStyleModeUI();
+        applyAccent(currentGame());
+        refitLogos();
+        // A theme may rename fixed phrases (DUSK: 上次游玩 → 上次委托), so the
+        // hero and an open detail sheet must be repainted with the new lexicon.
+        if (stageGame()) renderHero(stageGame(), false);
+        if (state.overlay === 'details') populateDetails(currentGame());
+        if (state.appearanceEditing) requestAnimationFrame(layoutAppearanceCrop);
+        // The theme changes nav paddings and font metrics. Without this the
+        // sliding highlight keeps the previous width/offset until the next
+        // view switch, which reads as a white pill stuck over another tab.
+        setNav(state.view || document.documentElement.dataset.view || 'home', { instant: true });
+        setTimeout(() => { refitLogos(); setNav(document.documentElement.dataset.view || 'home', { instant: true }); }, 350);
+        audio.select();
+        if (!options.silent) toast(`界面主题 · ${result.theme.name}`, 'spark');
+      }
+
+      if (animate) {
+        // Hold the curtain for two frames so the new styles are painted
+        // underneath before the shutter opens.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+    } catch (error) {
+      console.warn('Theme switch failed', error);
+      if (!options.silent) toast(applied ? '主题已切换，部分界面未刷新' : '主题切换失败，请重试', 'alert');
+    } finally {
       themeSwitching = false;
+      if (animate) {
+        if (!applied) {
+          audio.themeId = before;
+          audio.themePools = previousCues;
+        }
+        revealThemeCurtain();
+      }
     }
   }
 
@@ -10763,8 +10833,8 @@
     els.detailPlay.addEventListener('click', handlePrimary);
     els.detailBtn.addEventListener('click', openDetails);
     if (els.homeEngineBtn) els.homeEngineBtn.addEventListener('click', openEngineDialog);
-    if (els.engineScaleRow) els.engineScaleRow.addEventListener('click', toggleHeroScale);
-    if (els.homeScaleRow) els.homeScaleRow.addEventListener('click', toggleHeroScale);
+    if (els.engineScaleRow) els.engineScaleRow.addEventListener('click', toggleGameScale);
+    if (els.homeScaleRow) els.homeScaleRow.addEventListener('click', toggleGameScale);
     els.questCard.addEventListener('click', openDetails);
     els.detailsClose.addEventListener('click', () => closeDetails());
     els.detailsOverlay.addEventListener('pointerdown', (event) => {
@@ -10772,7 +10842,7 @@
     });
 
     els.detailFav.addEventListener('click', () => toggleFavorite(currentGame()));
-    if (els.detailScaleRow) els.detailScaleRow.addEventListener('click', toggleDetailScale);
+    if (els.detailScaleRow) els.detailScaleRow.addEventListener('click', toggleGameScale);
     if (els.manageHiddenRow) els.manageHiddenRow.addEventListener('click', toggleManageHidden);
     els.detailManage.addEventListener('click', () => {
       if (state.manageOpen) closeManage();
@@ -11097,16 +11167,8 @@
       if (event.target === els.editorOverlay) closeEditor();
     });
     els.editorSave.addEventListener('click', saveEditor);
-    els.editorDelete.addEventListener('click', async () => {
-      const game = currentGame();
-      if (!game) return;
-      closeEditor({ focus: false, sound: false });
-      await call('deleteGame', { id: game.id });
-      const index = state.games.findIndex((entry) => entry.id === game.id);
-      if (index >= 0) state.games.splice(index, 1);
-      if (state.index >= state.games.length) state.index = Math.max(0, state.games.length - 1);
-      rebuildAfterLibraryChange(false);
-      toast(`已从游戏库移除《${shortName(game)}》`, 'check');
+    els.editorDelete.addEventListener('click', () => {
+      if (state.overlay === 'editor' && state.editorId) removeGameFromLibrary(state.editorId);
     });
     els.fPickExe.addEventListener('click', async () => {
       const path = await window.NovaOverlays.pickerOpen({ filter: 'exe' });
@@ -11342,53 +11404,7 @@
 
   function applyBoot(boot) {
     state.games = Array.isArray(boot.games) ? boot.games : [];
-    state.settings = {
-      playername: boot.settings?.playername || boot.userName || '玩家',
-      avatarFile: boot.settings?.avatarFile || null,
-      sound: boot.settings?.sound !== false,
-      reduceMotion: boot.settings?.reduceMotion === true,
-      styleMode: boot.settings?.styleMode === 'system' ? 'system' : 'adaptive',
-      typeSeed: Number.isFinite(boot.settings?.typeSeed) ? boot.settings.typeSeed : 0,
-      calm: boot.settings?.calm === true,
-      theme: boot.settings?.theme || 'nova',
-      layout: boot.settings?.layout === 'rail' ? 'rail' : 'row',
-      closeToTray: boot.settings?.closeToTray === true,
-      autoBackup: boot.settings?.autoBackup !== false,
-      unifiedSfx: boot.settings?.unifiedSfx === true,
-      librarySort: boot.settings?.librarySort || 'recent',
-      librarySortDir: boot.settings?.librarySortDir === 'asc' || boot.settings?.librarySortDir === 'desc'
-        ? boot.settings.librarySortDir : '',
-      libraryTagCount: Math.min(3, Math.max(1, Number(boot.settings?.libraryTagCount) || 3)),
-      scaleDelaySeconds: Math.min(120, Math.max(0, Number(boot.settings?.scaleDelaySeconds) || 0)),
-      scaleMode: boot.settings?.scaleMode === 'factor' ? 'factor' : 'fullscreen',
-      scaleFactor: Math.min(10, Math.max(1.1, Number(boot.settings?.scaleFactor) || 2)),
-      scaleSizePreset: (() => {
-        const stored = boot.settings?.scaleSizePreset;
-        if (typeof stored === 'string' && stored) return stored;
-        const factor = Math.min(10, Math.max(1.1, Number(boot.settings?.scaleFactor) || 2));
-        return [1.25, 1.5, 1.75, 2, 2.5, 3].includes(factor) ? `f:${factor}` : 'f:custom';
-      })(),
-      scaleWindowW: Math.min(7680, Math.max(160, Math.round(Number(boot.settings?.scaleWindowW) || 1280))),
-      scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(boot.settings?.scaleWindowH) || 720))),
-      scaleAlgorithm: typeof boot.settings?.scaleAlgorithm === 'string' ? boot.settings.scaleAlgorithm : '',
-      minimizeOnLaunch: boot.settings?.minimizeOnLaunch !== false,
-      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
-        Math.round(Number(boot.settings?.launcherKillTimeoutMinutes) || 30))),
-      scalingEngine: ['auto', 'native', 'off'].includes(boot.settings?.scalingEngine)
-        ? boot.settings.scalingEngine : 'auto',
-      magpiePath: boot.settings?.magpiePath || null,
-      scalingHotkey: Number.isFinite(boot.settings?.scalingHotkey) && boot.settings.scalingHotkey > 0
-        ? boot.settings.scalingHotkey : 3137,
-      autoStartEngine: boot.settings?.autoStartEngine === true,
-      idlePauseMinutes: Number.isFinite(boot.settings?.idlePauseMinutes)
-        ? Math.max(0, boot.settings.idlePauseMinutes) : 10,
-      startupFullscreen: boot.settings?.startupFullscreen === true,
-      compatibilityTier: boot.settings?.compatibilityTier || 'auto',
-      developerMode: boot.settings?.developerMode === true,
-      elevated: boot.elevated === true,
-      autoCheckUpdates: boot.settings?.autoCheckUpdates === true,
-      shareTint: boot.settings?.shareTint === true
-    };
+    state.settings = settingsFromBoot(boot);
     state.developerMode = boot.developerMode === true;
     state.elevated = boot.elevated === true;
     state.developerModeEnv = boot.developerModeEnv === true;

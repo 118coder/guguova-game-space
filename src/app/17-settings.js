@@ -9,6 +9,87 @@
      SETTINGS · local identity, offline data, play history
      ============================================================ */
 
+  // Only these fields round-trip in a routine save. The native boot payload
+  // uses ScaleWindowWidth/Height in camel case, while saveSettings and older
+  // hosts use the short W/H names. Always keep the short names in UI state.
+  function preferenceFields(s) {
+    const scaleFactor = Math.min(10, Math.max(1.1, Number(s.scaleFactor) || 2));
+    const defaultPreset = [1.25, 1.5, 1.75, 2, 2.5, 3].includes(scaleFactor) ? `f:${scaleFactor}` : 'f:custom';
+    return {
+      sound: s.sound !== false,
+      reduceMotion: s.reduceMotion === true,
+      styleMode: s.styleMode === 'system' ? 'system' : 'adaptive',
+      typeSeed: Number.isFinite(s.typeSeed) ? s.typeSeed : 0,
+      calm: s.calm === true,
+      closeToTray: s.closeToTray === true,
+      autoBackup: s.autoBackup !== false,
+      unifiedSfx: s.unifiedSfx === true,
+      librarySort: s.librarySort || 'recent',
+      librarySortDir: s.librarySortDir === 'asc' || s.librarySortDir === 'desc'
+        ? s.librarySortDir : '',
+      libraryTagCount: Math.min(3, Math.max(1, Number(s.libraryTagCount) || 3)),
+      scaleDelaySeconds: Math.min(120, Math.max(0, Number(s.scaleDelaySeconds) || 0)),
+      scaleMode: s.scaleMode === 'factor' ? 'factor' : 'fullscreen',
+      scaleFactor,
+      scaleSizePreset: typeof s.scaleSizePreset === 'string' && s.scaleSizePreset
+        ? s.scaleSizePreset : defaultPreset,
+      scaleWindowW: Math.min(7680, Math.max(160, Math.round(Number(s.scaleWindowWidth ?? s.scaleWindowW) || 1280))),
+      scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(s.scaleWindowHeight ?? s.scaleWindowH) || 720))),
+      scaleAlgorithm: typeof s.scaleAlgorithm === 'string' ? s.scaleAlgorithm : '',
+      minimizeOnLaunch: s.minimizeOnLaunch !== false,
+      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
+        Math.round(Number(s.launcherKillTimeoutMinutes) || 30))),
+      scalingEngine: ['auto', 'native', 'off'].includes(s.scalingEngine)
+        ? s.scalingEngine : 'auto',
+      magpiePath: s.magpiePath || null,
+      scalingHotkey: Number.isFinite(s.scalingHotkey) && s.scalingHotkey > 0
+        ? s.scalingHotkey : 3137,
+      autoStartEngine: s.autoStartEngine === true,
+      idlePauseMinutes: Number.isFinite(s.idlePauseMinutes)
+        ? Math.max(0, s.idlePauseMinutes) : 10,
+      startupFullscreen: s.startupFullscreen === true,
+      compatibilityTier: ['full', 'balanced', 'safe'].includes(s.compatibilityTier) ? s.compatibilityTier : 'auto',
+      autoCheckUpdates: s.autoCheckUpdates === true,
+      shareTint: s.shareTint === true
+    };
+  }
+
+  function settingsFromBoot(boot) {
+    const s = boot.settings || {};
+    return {
+      ...preferenceFields(s),
+      playername: s.playername || boot.userName || '玩家',
+      avatarFile: s.avatarFile || null,
+      theme: s.theme || 'nova',
+      layout: s.layout === 'rail' ? 'rail' : 'row',
+      developerMode: s.developerMode === true,
+      elevated: boot.elevated === true
+    };
+  }
+
+  let saveTimer = null;
+  function saveSettings() {
+    if (!hasBridge) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistSettings, 180);
+  }
+
+  async function persistSettings() {
+    // An immediate change (e.g. compatibility tier) includes any pending edits.
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const result = await call('saveSettings', {
+      ...preferenceFields(state.settings),
+      currentGameId: currentGame()?.id || null,
+      layout: state.layout
+    });
+    if (!result?.ok) {
+      toast(result?.error ? `设置保存失败：${result.error}` : '设置保存失败，请重试', 'alert');
+      return false;
+    }
+    return true;
+  }
+
   function formatBytes(bytes) {
     const value = Number(bytes) || 0;
     if (value < 1024) return `${value} B`;
@@ -44,17 +125,30 @@
   }
 
   async function changeCompatibilityTier() {
-    if (!els.settingsTier) return;
-    const value = els.settingsTier.value;
-    state.settings.compatibilityTier = value;
-    saveSettings();
-    const result = await call('getSystem', { tier: value });
-    if (result && result.ok && result.system) {
+    const control = els.settingsTier;
+    if (!control || control.disabled) return;
+    const previous = state.settings.compatibilityTier;
+    const value = control.value;
+    control.disabled = true;
+    try {
+      state.settings.compatibilityTier = value;
+      if (!await persistSettings()) {
+        state.settings.compatibilityTier = previous;
+        control.value = previous;
+        return;
+      }
+      const result = await call('getSystem', { tier: value });
+      if (!result?.ok || !result.system) {
+        toast('档位已保存，暂时无法应用，请重启后重试', 'alert');
+        return;
+      }
       state.system = result.system;
       applySystemTier(result.system);
       renderSettings();
       audio.select();
       toast(`效果档位 · ${result.system.tierLabel}`, 'check');
+    } finally {
+      control.disabled = false;
     }
   }
 

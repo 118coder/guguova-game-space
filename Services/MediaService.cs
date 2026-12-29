@@ -160,8 +160,13 @@ public sealed class MediaService
     {
         try
         {
+            // Only remove the game's own subdirectory, never a shared media slot.
+            if (string.IsNullOrWhiteSpace(gameId) || gameId != Path.GetFileName(gameId)
+                || gameId.TrimEnd(' ', '.') != gameId || gameId.Equals("avatar", StringComparison.OrdinalIgnoreCase))
+                return;
             var dir = Path.Combine(MediaDir, gameId);
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            if (Directory.Exists(dir) && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) == 0)
+                Directory.Delete(dir, true);
         }
         catch (Exception ex)
         {
@@ -169,7 +174,7 @@ public sealed class MediaService
         }
     }
 
-    public string? CopyCustomLogo(string gameId, string imagePath)
+    internal string? CopyCustomLogo(string gameId, string imagePath, MediaRollback media)
     {
         try
         {
@@ -177,6 +182,7 @@ public sealed class MediaService
             var ext = Path.GetExtension(imagePath).ToLowerInvariant();
             if (ext is not (".png" or ".webp" or ".jpg" or ".jpeg" or ".bmp")) ext = ".png";
             var target = Path.Combine(dir, "logo" + ext);
+            media.Track(target);
             File.Copy(imagePath, target, true);
             return target;
         }

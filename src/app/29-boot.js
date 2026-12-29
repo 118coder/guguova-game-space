@@ -11,53 +11,7 @@
 
   function applyBoot(boot) {
     state.games = Array.isArray(boot.games) ? boot.games : [];
-    state.settings = {
-      playername: boot.settings?.playername || boot.userName || '玩家',
-      avatarFile: boot.settings?.avatarFile || null,
-      sound: boot.settings?.sound !== false,
-      reduceMotion: boot.settings?.reduceMotion === true,
-      styleMode: boot.settings?.styleMode === 'system' ? 'system' : 'adaptive',
-      typeSeed: Number.isFinite(boot.settings?.typeSeed) ? boot.settings.typeSeed : 0,
-      calm: boot.settings?.calm === true,
-      theme: boot.settings?.theme || 'nova',
-      layout: boot.settings?.layout === 'rail' ? 'rail' : 'row',
-      closeToTray: boot.settings?.closeToTray === true,
-      autoBackup: boot.settings?.autoBackup !== false,
-      unifiedSfx: boot.settings?.unifiedSfx === true,
-      librarySort: boot.settings?.librarySort || 'recent',
-      librarySortDir: boot.settings?.librarySortDir === 'asc' || boot.settings?.librarySortDir === 'desc'
-        ? boot.settings.librarySortDir : '',
-      libraryTagCount: Math.min(3, Math.max(1, Number(boot.settings?.libraryTagCount) || 3)),
-      scaleDelaySeconds: Math.min(120, Math.max(0, Number(boot.settings?.scaleDelaySeconds) || 0)),
-      scaleMode: boot.settings?.scaleMode === 'factor' ? 'factor' : 'fullscreen',
-      scaleFactor: Math.min(10, Math.max(1.1, Number(boot.settings?.scaleFactor) || 2)),
-      scaleSizePreset: (() => {
-        const stored = boot.settings?.scaleSizePreset;
-        if (typeof stored === 'string' && stored) return stored;
-        const factor = Math.min(10, Math.max(1.1, Number(boot.settings?.scaleFactor) || 2));
-        return [1.25, 1.5, 1.75, 2, 2.5, 3].includes(factor) ? `f:${factor}` : 'f:custom';
-      })(),
-      scaleWindowW: Math.min(7680, Math.max(160, Math.round(Number(boot.settings?.scaleWindowW) || 1280))),
-      scaleWindowH: Math.min(4320, Math.max(120, Math.round(Number(boot.settings?.scaleWindowH) || 720))),
-      scaleAlgorithm: typeof boot.settings?.scaleAlgorithm === 'string' ? boot.settings.scaleAlgorithm : '',
-      minimizeOnLaunch: boot.settings?.minimizeOnLaunch !== false,
-      launcherKillTimeoutMinutes: Math.min(240, Math.max(1,
-        Math.round(Number(boot.settings?.launcherKillTimeoutMinutes) || 30))),
-      scalingEngine: ['auto', 'native', 'off'].includes(boot.settings?.scalingEngine)
-        ? boot.settings.scalingEngine : 'auto',
-      magpiePath: boot.settings?.magpiePath || null,
-      scalingHotkey: Number.isFinite(boot.settings?.scalingHotkey) && boot.settings.scalingHotkey > 0
-        ? boot.settings.scalingHotkey : 3137,
-      autoStartEngine: boot.settings?.autoStartEngine === true,
-      idlePauseMinutes: Number.isFinite(boot.settings?.idlePauseMinutes)
-        ? Math.max(0, boot.settings.idlePauseMinutes) : 10,
-      startupFullscreen: boot.settings?.startupFullscreen === true,
-      compatibilityTier: boot.settings?.compatibilityTier || 'auto',
-      developerMode: boot.settings?.developerMode === true,
-      elevated: boot.elevated === true,
-      autoCheckUpdates: boot.settings?.autoCheckUpdates === true,
-      shareTint: boot.settings?.shareTint === true
-    };
+    state.settings = settingsFromBoot(boot);
     state.developerMode = boot.developerMode === true;
     state.elevated = boot.elevated === true;
     state.developerModeEnv = boot.developerModeEnv === true;

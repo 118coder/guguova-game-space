@@ -35,8 +35,7 @@ public sealed partial class NativeBridge
             return new { ok = true, checking = true, busy = true };
 
         var seq = Interlocked.Increment(ref _updateSeq);
-        _store.Library.Settings.LastUpdateCheckUtc = DateTime.UtcNow.ToString("o");
-        _store.Save();
+        _store.TryUpdateSettings(next => next.LastUpdateCheckUtc = DateTime.UtcNow.ToString("o"));
         Task.Run(async () =>
         {
             try

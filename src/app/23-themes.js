@@ -231,58 +231,67 @@
     const before = window.NovaTheme.activeId;
     const animate = !options.silent && before !== id && !state.settings.reduceMotion &&
       !(state.system && state.system.tier === 'safe');
-    if (animate) {
-      themeSwitching = true;
-      // Load the incoming theme's sounds before the curtain closes: the switch
-      // cue belongs to the theme being entered, not the one being left.
-      await audio.warmTheme(id, theme.sounds);
-      audio.theme();
-      await playThemeCurtain(theme);
-    }
-
-    let result = null;
+    // warmTheme replaces the live cues before the curtain closes. Keep the
+    // decoded buffers so a failed save can restore them without another fetch.
+    const previousCues = animate ? new Map(audio.themePools) : null;
+    let applied = false;
+    themeSwitching = true;
     try {
-      result = await window.NovaTheme.activate(id, options);
-    } finally {
-      if (!result || !result.ok) {
-        if (animate) { revealThemeCurtain(); themeSwitching = false; }
+      if (animate) {
+        await audio.warmTheme(id, theme.sounds);
+        audio.theme();
+        await playThemeCurtain(theme);
       }
-    }
-    if (!result || !result.ok) {
-      if (!options.silent) toast(result?.error || '主题加载失败', 'alert');
-      return;
-    }
 
-    state.theme = result.theme.id;
-    // Silent switches (restoring the saved theme at boot, or a fallback after
-    // a broken theme) still need that theme's launch cues from now on.
-    if (!animate) await audio.warmTheme(state.theme, result.theme.sounds);
-    if (!options.silent && before !== state.theme) recordThemeUse(state.theme);
-    renderThemes();
-    if (before !== state.theme) {
-      applyStyleModeUI();
-      applyAccent(currentGame());
-      refitLogos();
-      // A theme may rename fixed phrases (DUSK: 上次游玩 → 上次委托), so the
-      // hero and an open detail sheet must be repainted with the new lexicon.
-      if (stageGame()) renderHero(stageGame(), false);
-      if (state.overlay === 'details') populateDetails(currentGame());
-      if (state.appearanceEditing) requestAnimationFrame(layoutAppearanceCrop);
-      // The theme changes nav paddings and font metrics. Without this the
-      // sliding highlight keeps the previous width/offset until the next
-      // view switch, which reads as a white pill stuck over another tab.
-      setNav(state.view || document.documentElement.dataset.view || 'home', { instant: true });
-      setTimeout(() => { refitLogos(); setNav(document.documentElement.dataset.view || 'home', { instant: true }); }, 350);
-      audio.select();
-      if (!options.silent) toast(`界面主题 · ${result.theme.name}`, 'spark');
-    }
+      const result = await window.NovaTheme.activate(id, options);
+      if (!result?.ok) {
+        if (!options.silent) toast(result?.error || '主题加载失败', 'alert');
+        return;
+      }
 
-    if (animate) {
-      // Hold the curtain for two frames so the new styles are painted
-      // underneath before the shutter opens.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      revealThemeCurtain();
+      applied = true;
+      state.theme = result.theme.id;
+      if (options.persist !== false) state.settings.theme = state.theme;
+      // Silent switches (restoring the saved theme at boot, or a fallback after
+      // a broken theme) still need that theme's launch cues from now on.
+      if (!animate) await audio.warmTheme(state.theme, result.theme.sounds);
+      if (!options.silent && before !== state.theme) recordThemeUse(state.theme);
+      renderThemes();
+      if (before !== state.theme) {
+        applyStyleModeUI();
+        applyAccent(currentGame());
+        refitLogos();
+        // A theme may rename fixed phrases (DUSK: 上次游玩 → 上次委托), so the
+        // hero and an open detail sheet must be repainted with the new lexicon.
+        if (stageGame()) renderHero(stageGame(), false);
+        if (state.overlay === 'details') populateDetails(currentGame());
+        if (state.appearanceEditing) requestAnimationFrame(layoutAppearanceCrop);
+        // The theme changes nav paddings and font metrics. Without this the
+        // sliding highlight keeps the previous width/offset until the next
+        // view switch, which reads as a white pill stuck over another tab.
+        setNav(state.view || document.documentElement.dataset.view || 'home', { instant: true });
+        setTimeout(() => { refitLogos(); setNav(document.documentElement.dataset.view || 'home', { instant: true }); }, 350);
+        audio.select();
+        if (!options.silent) toast(`界面主题 · ${result.theme.name}`, 'spark');
+      }
+
+      if (animate) {
+        // Hold the curtain for two frames so the new styles are painted
+        // underneath before the shutter opens.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+    } catch (error) {
+      console.warn('Theme switch failed', error);
+      if (!options.silent) toast(applied ? '主题已切换，部分界面未刷新' : '主题切换失败，请重试', 'alert');
+    } finally {
       themeSwitching = false;
+      if (animate) {
+        if (!applied) {
+          audio.themeId = before;
+          audio.themePools = previousCues;
+        }
+        revealThemeCurtain();
+      }
     }
   }
 

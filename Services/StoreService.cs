@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Text.Json;
 using NovaGameSpace.Models;
 
 namespace NovaGameSpace.Services;
@@ -105,14 +104,8 @@ public static class Log
     public static void Error(string context, Exception ex) => Write($"ERROR {context}: {ex}");
 }
 
-public sealed class StoreService
+public sealed partial class StoreService
 {
-    // StoreJsonContext carries the same camelCase/indent/case-insensitive
-    // policy as the old hand-built options, but generates the metadata at
-    // compile time. Reflection metadata for a 150 KB library used to cost
-    // ~2.2 s on a cold start; the generated context removes that step.
-    private static readonly JsonSerializerOptions JsonOptions = new(StoreJsonContext.Default.Options);
-
     private readonly object _gate = new();
     private LibraryFile _library = new();
 
@@ -127,35 +120,6 @@ public sealed class StoreService
             var env = Environment.GetEnvironmentVariable("NOVA_DEV");
             if (env == "1" || string.Equals(env, "true", StringComparison.OrdinalIgnoreCase)) return true;
             return _library.Settings.DeveloperMode;
-        }
-    }
-
-    public void Load()
-    {
-        lock (_gate)
-        {
-            try
-            {
-                if (File.Exists(AppPaths.LibraryFile))
-                {
-                    var json = File.ReadAllText(AppPaths.LibraryFile);
-                    var loaded = JsonSerializer.Deserialize<LibraryFile>(json, JsonOptions);
-                    if (loaded != null)
-                    {
-                        _library = loaded;
-                        _library.Games ??= new List<GameEntry>();
-                        _library.Settings ??= new PlayerSettings();
-                        Normalize(_library);
-                    StartupTheme.Remember(_library.Settings.Theme, repair: true);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error("load library", ex);
-                TryBackupBrokenFile();
-                _library = new LibraryFile();
-            }
         }
     }
 
@@ -190,43 +154,6 @@ public sealed class StoreService
         }
     }
 
-    public void Save() => TrySave();
-
-    internal bool TrySetHidden(GameEntry game, bool hidden)
-    {
-        lock (_gate)
-        {
-            if (!_library.Games.Contains(game)) return false;
-            var previous = game.Hidden;
-            game.Hidden = hidden;
-            if (TrySave()) return true;
-            game.Hidden = previous;
-            return false;
-        }
-    }
-
-    private bool TrySave()
-    {
-        lock (_gate)
-        {
-            try
-            {
-                var json = JsonSerializer.Serialize(_library, JsonOptions);
-                var temp = AppPaths.LibraryFile + ".tmp";
-                File.WriteAllText(temp, json);
-                if (File.Exists(AppPaths.LibraryFile)) File.Replace(temp, AppPaths.LibraryFile, null);
-                else File.Move(temp, AppPaths.LibraryFile);
-                StartupTheme.Remember(_library.Settings.Theme);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Log.Error("save library", ex);
-                return false;
-            }
-        }
-    }
-
     public GameEntry? Find(string id) => _library.Games.FirstOrDefault(g => g.Id == id);
 
     /// <summary>
@@ -242,6 +169,7 @@ public sealed class StoreService
     {
         var snapshots = SteamPlaytime.Read();
         var changed = new List<GameEntry>();
+        var edits = new Dictionary<GameEntry, Action<GameEntry>>();
         if (snapshots.Count == 0) return changed;
 
         lock (_gate)
@@ -252,14 +180,8 @@ public sealed class StoreService
                 if (string.IsNullOrWhiteSpace(game.SteamAppId)) continue;
                 if (!snapshots.TryGetValue(game.SteamAppId!, out var snapshot)) continue;
 
-                var dirty = false;
-                if (snapshot.Seconds > game.PlaytimeSeconds)
-                {
-                    // Steam only knows the total; keep the launcher's session
-                    // history and simply raise the accumulated number.
-                    game.PlaytimeSeconds = snapshot.Seconds;
-                    dirty = true;
-                }
+                var increase = snapshot.Seconds > game.PlaytimeSeconds;
+                string? newer = null;
                 if (snapshot.LastPlayedUtc is DateTime steamLast)
                 {
                     var localLast = DateTime.TryParse(game.LastPlayedUtc, CultureInfo.InvariantCulture,
@@ -267,15 +189,17 @@ public sealed class StoreService
                         ? parsed.ToUniversalTime()
                         : (DateTime?)null;
                     if (localLast == null || localLast.Value < steamLast)
-                    {
-                        game.LastPlayedUtc = steamLast.ToString("o");
-                        dirty = true;
-                    }
+                        newer = steamLast.ToString("o");
                 }
-                if (!dirty) continue;
+                if (!increase && newer == null) continue;
+                edits.Add(game, next =>
+                {
+                    if (increase) next.PlaytimeSeconds = Math.Max(next.PlaytimeSeconds, snapshot.Seconds);
+                    if (newer != null) next.LastPlayedUtc = newer;
+                });
                 changed.Add(game);
             }
-            if (changed.Count > 0) Save();
+            if (!TryEditGames(edits)) throw new IOException("无法保存 Steam 游玩时间");
         }
         return changed;
     }
@@ -293,9 +217,7 @@ public sealed class StoreService
         if (string.IsNullOrWhiteSpace(user)) return false;
         if (!string.IsNullOrWhiteSpace(settings.Playername) &&
             settings.Playername != "Yuki" && settings.Playername != "玩家") return false;
-        settings.Playername = user;
-        Save();
-        return true;
+        return TryUpdateSettings(next => next.Playername = user);
     }
 
     public LauncherStats BuildStats(bool includeDeveloper = false)
@@ -413,33 +335,4 @@ public sealed class StoreService
     }
 
     public GameEntry? FindBySteam(string appId) => _library.Games.FirstOrDefault(g => g.SteamAppId == appId);
-
-    public void Add(GameEntry game)
-    {
-        _library.Games.Add(game);
-        Save();
-    }
-
-    public void Remove(string id)
-    {
-        var game = Find(id);
-        if (game == null) return;
-        _library.Games.Remove(game);
-        if (_library.CurrentGameId == id) _library.CurrentGameId = _library.Games.FirstOrDefault()?.Id;
-        Save();
-    }
-
-    private static void TryBackupBrokenFile()
-    {
-        try
-        {
-            if (!File.Exists(AppPaths.LibraryFile)) return;
-            var backup = AppPaths.LibraryFile + $".broken-{DateTime.Now:yyyyMMdd-HHmmss}.json";
-            File.Copy(AppPaths.LibraryFile, backup, true);
-        }
-        catch
-        {
-            // ignore
-        }
-    }
 }

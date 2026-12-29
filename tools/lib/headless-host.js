@@ -642,7 +642,8 @@ function mockScript() {
       try { request = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (error) { return; }
       const answer = resolve(request.method, request.args || {});
       Promise.resolve(answer).then((result) => {
-        const message = { data: { type: 'response', id: request.id, result } };
+        // WebView2 serializes replies. The mock must not share mutable game objects with the UI.
+        const message = { data: { type: 'response', id: request.id, result: structuredClone(result) } };
         listeners.forEach((handler) => { try { handler(message); } catch (error) {} });
       });
     }
@@ -680,11 +681,27 @@ function mockScript() {
       case 'steamStatus': return { ok: true, installed: true, running: true, signedIn: true, root: DATA.boot.steamRoot };
       case 'readImagePreview': return { ok: false, error: 'headless' };
       case 'browse': return DATA.browse;
+      case 'setFavorite': {
+        const game = DATA.boot.games.find((entry) => entry.id === args.id);
+        if (!game) return { ok: false, error: 'no such game' };
+        game.favorite = typeof args.favorite === 'boolean' ? args.favorite : !game.favorite;
+        return { ok: true, favorite: game.favorite };
+      }
+      case 'deleteGame': {
+        const index = DATA.boot.games.findIndex((entry) => entry.id === args.id);
+        if (index < 0) return { ok: false, error: 'no such game' };
+        DATA.boot.games.splice(index, 1);
+        if (DATA.boot.currentGameId === args.id) DATA.boot.currentGameId = DATA.boot.games[0]?.id || null;
+        return { ok: true };
+      }
       case 'updateGame': {
         const game = DATA.boot.games.find((entry) => entry.id === args.id);
         if (!game) return { ok: false, error: 'no such game' };
         if ('launcherPath' in args) game.launcherPath = String(args.launcherPath || '');
         if ('hidden' in args) game.hidden = !!args.hidden;
+        if (args.fullscreenScale === null || typeof args.fullscreenScale === 'boolean') {
+          game.fullscreenScale = args.fullscreenScale;
+        }
         return { ok: true, game };
       }
       case 'saveSettings':

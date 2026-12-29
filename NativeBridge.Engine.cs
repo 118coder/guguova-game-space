@@ -72,8 +72,9 @@ public sealed partial class NativeBridge
             value.TryGetInt32(out var requested) && requested > 0)
         {
             code = requested;
-            settings.ScalingHotkey = requested;
-            _store.Save();
+            if (!_store.TryUpdateSettings(next => next.ScalingHotkey = requested))
+                return new { ok = false, error = "无法保存快捷键" };
+            settings = _store.Library.Settings;
         }
 
         // Native mode: the launcher itself owns the key, nothing to write to
@@ -182,12 +183,7 @@ public sealed partial class NativeBridge
         var frameRateLimiterEnabled = BoolArg(args, "frameRateLimiterEnabled", false);
         var maxFrameRate = NumberArg(args, "maxFrameRate", 120);
         var gameMode3d = BoolArg(args, "gameMode3d", false);
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("autoStartEngine", out var autoStart) &&
-            autoStart.ValueKind is JsonValueKind.True or JsonValueKind.False)
-        {
-            settings.AutoStartEngine = autoStart.GetBoolean();
-            _store.Save();
-        }
+        var autoStart = BoolArg(args, "autoStartEngine", settings.AutoStartEngine);
 
         if (!ScalingEngine.SaveOptions(scalingMode, captureMethod, cursorScaling,
                 frameRateLimiterEnabled, maxFrameRate, gameMode3d, out var message))
@@ -196,8 +192,13 @@ public sealed partial class NativeBridge
         // The engine sheet and the launcher's own scaling settings must point
         // at the same algorithm, or the next launch would force the old one
         // back onto the engine.
-        settings.ScaleAlgorithm = ScalingEngine.ReadAlgorithmName();
-        _store.Save();
+        var algorithm = ScalingEngine.ReadAlgorithmName();
+        if (!_store.TryUpdateSettings(next =>
+        {
+            next.AutoStartEngine = autoStart;
+            next.ScaleAlgorithm = algorithm;
+        })) return new { ok = false, error = "引擎配置已更新，但启动器设置保存失败" };
+        settings = _store.Library.Settings;
 
         Task.Run(() =>
         {

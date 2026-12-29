@@ -129,8 +129,7 @@
     els.detailPath.title = game.exePath || '';
     els.revealBtn.hidden = !game.exists;
 
-    els.detailFav.classList.toggle('active', !!game.favorite);
-    els.detailFav.setAttribute('aria-pressed', String(!!game.favorite));
+    syncDetailFavorite(game);
 
     updatePrimaryButton(els.detailPlay, els.detailPlayLabel, game);
     updateDetailStatus(game);
@@ -211,26 +210,28 @@
     syncEngineScaleRow();
   }
 
-  async function toggleHeroScale() {
+  const pendingScale = new Set();
+  async function toggleGameScale(event) {
     const game = currentGame();
-    if (!game || state.settings.scalingEngine === 'off') return;
+    if (!game || state.settings.scalingEngine === 'off' || pendingScale.has(game.id)) return;
+    const fromDetails = event.currentTarget === els.detailScaleRow;
     const next = !fullscreenScaleFor(game);
-    game.fullscreenScale = next;
-    syncHeroScaleRow();
-    syncDetailScaleRow();
-    audio.toggle();
+    pendingScale.add(game.id);
     const result = await call('updateGame', { id: game.id, fullscreenScale: next });
-    if (!result || !result.ok) {
-      game.fullscreenScale = null;
-      syncHeroScaleRow();
-      syncDetailScaleRow();
+    pendingScale.delete(game.id);
+    if (!result?.ok) {
       audio.error();
       toast(result?.error || '无法保存这款游戏的缩放开关', 'alert');
       return;
     }
-    if (result.game) Object.assign(game, result.game);
+    const target = findGame(game.id);
+    if (!target) return;
+    target.fullscreenScale = next;
     syncHeroScaleRow();
     syncDetailScaleRow();
+    audio.toggle();
+    if (fromDetails && currentGame()?.id === game.id)
+      toast(next ? '已为这款游戏开启缩放' : '已为这款游戏关闭缩放', 'fullscreen');
   }
 
   function syncDetailScaleRow() {
@@ -247,26 +248,6 @@
         : `${explicit ? '只对这款游戏' : '跟随默认'} · ${fullscreenScaleFor(game) ? '已开启' : '已关闭'}`;
     }
     syncEngineScaleRow();
-  }
-
-  async function toggleDetailScale() {
-    const game = currentGame();
-    if (!game) return;
-    const next = !fullscreenScaleFor(game);
-    game.fullscreenScale = next;
-    syncDetailScaleRow();
-    audio.toggle();
-    const result = await call('updateGame', { id: game.id, fullscreenScale: next });
-    if (!result || !result.ok) {
-      game.fullscreenScale = null;
-      syncDetailScaleRow();
-      audio.error();
-      toast(result?.error || '无法保存这款游戏的缩放开关', 'alert');
-      return;
-    }
-    if (result.game) Object.assign(game, result.game);
-    syncDetailScaleRow();
-    toast(next ? '这款游戏：开启缩放' : '这款游戏：关闭缩放', 'fullscreen');
   }
 
   /* ---------- hidden game ---------- */
@@ -356,18 +337,33 @@
     }
   }
 
+  function syncDetailFavorite(game) {
+    els.detailFav.classList.toggle('active', !!game.favorite);
+    els.detailFav.setAttribute('aria-pressed', String(!!game.favorite));
+  }
+
+  const pendingFavorites = new Set();
+  const pendingRemovals = new Set();
+
   async function toggleFavorite(game) {
-    if (!game) return;
-    const result = await call('setFavorite', { id: game.id });
-    if (result && result.ok) {
-      game.favorite = result.favorite;
-    } else {
-      game.favorite = !game.favorite;
+    if (!game || pendingFavorites.has(game.id) || pendingRemovals.has(game.id)) return;
+    const { id } = game;
+    pendingFavorites.add(id);
+    const result = await call('setFavorite', { id, favorite: !game.favorite });
+    pendingFavorites.delete(id);
+
+    // The library may have reloaded or the user may be looking at another game.
+    const target = findGame(id);
+    if (!target) return;
+    if (!result?.ok || typeof result.favorite !== 'boolean') {
+      audio.error();
+      toast(result?.error || '无法保存收藏设置', 'alert');
+      return;
     }
-    els.detailFav.classList.toggle('active', game.favorite);
-    els.detailFav.setAttribute('aria-pressed', String(game.favorite));
+    target.favorite = result.favorite;
+    if (state.overlay === 'details' && currentGame()?.id === id) syncDetailFavorite(target);
     audio.select();
-    toast(game.favorite ? `已收藏《${shortName(game)}》` : `已取消收藏《${shortName(game)}》`, 'heart');
+    toast(target.favorite ? `已收藏《${shortName(target)}》` : `已取消收藏《${shortName(target)}》`, 'heart');
     if (state.view === 'library') renderLibrary();
     updateRail();
   }
@@ -541,28 +537,42 @@
     els.removeGameBtn.textContent = '从游戏库移除';
   }
 
-  async function handleRemoveGame() {
+  function handleRemoveGame() {
     const game = currentGame();
-    if (!game) return;
-    if (!state.removeArmed) {
-      state.removeArmed = true;
+    if (!game || pendingRemovals.has(game.id)) return;
+    if (state.removeArmed !== game.id) {
+      state.removeArmed = game.id;
       els.removeGameBtn.textContent = '再次点击确认移除';
       els.removeGameBtn.classList.add('is-confirming');
       clearTimeout(state.removeTimer);
       state.removeTimer = setTimeout(resetRemoveConfirm, 3200);
       return;
     }
-    const result = await call('deleteGame', { id: game.id });
-    if (!result || !result.ok) {
+    resetRemoveConfirm();
+    return removeGameFromLibrary(game.id);
+  }
+
+  async function removeGameFromLibrary(id) {
+    if (!findGame(id) || pendingRemovals.has(id)) return;
+    pendingRemovals.add(id);
+    const result = await call('deleteGame', { id });
+    pendingRemovals.delete(id);
+    if (!result?.ok) {
+      audio.error();
       toast(result?.error || '移除失败', 'alert');
       return;
     }
-    const index = state.games.findIndex((entry) => entry.id === game.id);
-    if (index >= 0) state.games.splice(index, 1);
-    state.running.delete(game.id);
-    state.launchers.delete(game.id);
-    if (state.index >= state.games.length) state.index = Math.max(0, state.games.length - 1);
-    closeDetails({ focus: false, sound: false });
+
+    // Closing hidden details can move the selection. Close only the removed
+    // game's sheet, then preserve any other selection across the splice.
+    const index = state.games.findIndex((entry) => entry.id === id);
+    if (index < 0) return;
+    if (state.overlay === 'editor' && state.editorId === id) closeEditor({ focus: false, sound: false });
+    if (state.overlay === 'details' && currentGame()?.id === id) closeDetails({ focus: false, sound: false });
+    const [game] = state.games.splice(index, 1);
+    if (index < state.index) state.index--;
+    state.running.delete(id);
+    state.launchers.delete(id);
     rebuildAfterLibraryChange();
     audio.select();
     toast(`已从游戏库移除《${shortName(game)}》`, 'check');

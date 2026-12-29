@@ -34,7 +34,7 @@ public static class BackupService
         var temp = Path.Combine(Path.GetTempPath(), "nova-pack-" + Guid.NewGuid().ToString("N"));
         try
         {
-            store.Save();
+            if (!store.Save()) return new ExportResult(false, "游戏库保存失败，已取消备份", null, 0, 0, 0);
             var targetDir = directory ?? DefaultExportDirectory;
             Directory.CreateDirectory(targetDir);
             var target = Path.Combine(targetDir, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.nova-pack");
@@ -74,12 +74,11 @@ public static class BackupService
             File.WriteAllText(Path.Combine(temp, "manifest.json"),
                 JsonSerializer.Serialize(manifest, JsonOptions));
 
-            if (File.Exists(target)) File.Delete(target);
+            if (File.Exists(target)) target = Path.ChangeExtension(target, Guid.NewGuid().ToString("N") + ".nova-pack");
             ZipFile.CreateFromDirectory(temp, target, CompressionLevel.Optimal, false);
 
             var size = new FileInfo(target).Length;
-            store.Library.Settings.LastBackupUtc = DateTime.UtcNow.ToString("o");
-            store.Save();
+            store.TryUpdateSettings(next => next.LastBackupUtc = DateTime.UtcNow.ToString("o"));
             Log.Write($"exported pack {target} games={store.Library.Games.Count} media={mediaCount}");
             return new ExportResult(true, null, target, size, store.Library.Games.Count, mediaCount);
         }
@@ -154,46 +153,36 @@ public static class BackupService
                     return new ImportResult(false, "不支持的数据包版本", null, 0, 0, 0, 0, 0);
             }
 
-            var imported = JsonSerializer.Deserialize<LibraryFile>(File.ReadAllText(libraryPath), JsonOptions);
-            if (imported == null || imported.Games == null)
-                return new ImportResult(false, "数据包里的游戏库无法读取", null, 0, 0, 0, 0, 0);
+            var imported = StoreService.ReadLibrary(File.ReadAllText(libraryPath));
+            if (!store.Save())
+                return new ImportResult(false, "无法保存当前游戏库，已取消导入", null, 0, 0, 0, 0, 0);
+            var before = AppPaths.LibraryFile + $".before-import-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json";
+            File.Copy(AppPaths.LibraryFile, before);
 
-            store.Save();
-            var before = AppPaths.LibraryFile + $".before-import-{DateTime.Now:yyyyMMdd-HHmmss}.json";
-            if (File.Exists(AppPaths.LibraryFile)) File.Copy(AppPaths.LibraryFile, before, true);
-
-            var mediaFiles = CopyMedia(temp);
+            using var media = new MediaRollback();
+            var mediaFiles = CopyMedia(temp, media);
             foreach (var game in imported.Games) RemapMedia(game);
-            imported.Settings ??= new PlayerSettings();
-
-            var replaced = 0;
+            var replace = string.Equals(mode, "replace", StringComparison.OrdinalIgnoreCase);
+            var replaced = replace ? store.Library.Games.Count : 0;
             var added = 0;
-            if (string.Equals(mode, "replace", StringComparison.OrdinalIgnoreCase))
-            {
-                replaced = store.Library.Games.Count;
-                store.Library.Games = imported.Games;
-                store.Library.CurrentGameId = imported.CurrentGameId;
-                store.Library.Settings = imported.Settings;
-            }
-            else
+            if (!store.TryImport(imported, replace, next =>
             {
                 foreach (var game in imported.Games)
                 {
-                    var existing = FindExisting(store.Library.Games, game);
+                    var existing = FindExisting(next.Games, game);
                     if (existing == null)
                     {
-                        store.Library.Games.Add(game);
-                        added += 1;
+                        next.Games.Add(game);
+                        added++;
                     }
                     else
                     {
                         MergeInto(existing, game);
-                        replaced += 1;
+                        replaced++;
                     }
                 }
-            }
-
-            store.Save();
+            })) return new ImportResult(false, "无法保存导入的游戏库", before, 0, 0, 0, 0, 0);
+            media.Commit();
             var missing = store.Library.Games.Count(g =>
                 string.IsNullOrWhiteSpace(g.ExePath) || !File.Exists(g.ExePath));
             Log.Write($"imported pack {packPath} mode={mode} games={store.Library.Games.Count} added={added} merged={replaced}");
@@ -318,7 +307,7 @@ public static class BackupService
         }
     }
 
-    private static int CopyMedia(string temp)
+    private static int CopyMedia(string temp, MediaRollback media)
     {
         var source = Path.Combine(temp, "media");
         if (!Directory.Exists(source)) return 0;
@@ -327,6 +316,7 @@ public static class BackupService
         {
             var relative = CompatUtil.RelativePath(source, file);
             var destination = Path.Combine(AppPaths.Media, relative);
+            media.Track(destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(file, destination, true);
             count += 1;

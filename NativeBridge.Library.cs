@@ -25,10 +25,14 @@ public sealed partial class NativeBridge
     private object RefreshArtwork(JsonElement args)
     {
         var onlyId = ResolveGame(args)?.Id;
+        if (onlyId == null && (TryGetString(args, "id", out _) || TryGetString(args, "steamAppId", out _)))
+            return new { ok = false, error = "找不到这款游戏" };
         var updated = 0;
         var skipped = 0;
         try
         {
+            var edits = new Dictionary<GameEntry, Action<GameEntry>>();
+            using var media = new MediaRollback();
             foreach (var game in _store.Library.Games.ToList())
             {
                 if (onlyId != null && game.Id != onlyId) continue;
@@ -45,20 +49,22 @@ public sealed partial class NativeBridge
                     continue;
                 }
 
+                media.TrackArt(game.Id);
                 var analysis = _media.ImportImage(game.Id, hero!);
                 if (analysis == null)
+                    return new { ok = false, error = "封面读取失败，已取消本次更新" };
+                var dir = Path.Combine(AppPaths.Media, game.Id);
+                edits.Add(game, next =>
                 {
-                    skipped++;
-                    continue;
-                }
-
-                game.HeroPath = Path.Combine(_media.GameMediaDir(game.Id), "hero.jpg");
-                game.CoverPath = Path.Combine(_media.GameMediaDir(game.Id), "cover.jpg");
-                ApplyAnalysis(game, analysis);
-                updated++;
+                    next.HeroPath = Path.Combine(dir, "hero.jpg");
+                    next.CoverPath = Path.Combine(dir, "cover.jpg");
+                    ApplyAnalysis(next, analysis);
+                });
             }
-
-            if (updated > 0) _store.Save();
+            if (!_store.TryEditGames(edits))
+                return new { ok = false, error = "无法保存更新的封面" };
+            media.Commit();
+            updated = edits.Count;
             Log.Write($"refresh artwork updated={updated} skipped={skipped}");
             return new { ok = true, updated, skipped };
         }
@@ -262,6 +268,8 @@ public sealed partial class NativeBridge
             // while, so the selection is re-resolved instead of trusted.
             var steam = GameScanner.Scan().Steam;
             var others = PlatformScanner.Scan();
+            var pending = new List<GameEntry>();
+            using var media = new MediaRollback();
 
             foreach (var key in wanted)
             {
@@ -290,9 +298,9 @@ public sealed partial class NativeBridge
                         Description = "",
                         Genre = "Steam"
                     };
+                    media.TrackArt(game.Id);
                     ApplyMedia(game, candidate.HeroPath, candidate.CoverPath);
-                    _store.Add(game);
-                    added++;
+                    pending.Add(game);
                     continue;
                 }
 
@@ -315,10 +323,15 @@ public sealed partial class NativeBridge
                     Description = "",
                     Genre = ""
                 };
+                media.TrackArt(entry.Id);
                 ApplyMedia(entry, platformCandidate.HeroPath, platformCandidate.CoverPath);
-                _store.Add(entry);
-                added++;
+                pending.Add(entry);
             }
+
+            if (!_store.TryAddGames(pending))
+                return new { ok = false, error = "无法保存导入的游戏，请检查游戏库能否写入", added };
+            media.Commit();
+            added = pending.Count;
 
             // New Steam entries start with the hours the player already has,
             // instead of "不到 1 分钟" until the first launch here.
@@ -339,8 +352,8 @@ public sealed partial class NativeBridge
     {
         try
         {
-            _store.Library.Settings.FirstRunDone = true;
-            _store.Save();
+            if (!_store.TryUpdateSettings(settings => settings.FirstRunDone = true))
+                return new { ok = false, error = "无法保存首次启动设置" };
             return new { ok = true };
         }
         catch (Exception ex)
