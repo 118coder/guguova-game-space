@@ -76,29 +76,6 @@ function get(p) {{ return new Promise((res, rej) => http.get({{host:'127.0.0.1',
     return json.loads(output.stdout.strip() or "null")
 
 
-def kill_stray_launchers():
-    """A leftover launcher owns the single-instance lock and would receive this
-    run's activation instead of showing our test window (measured as "only 1
-    theme loaded"). Only processes started from a temp/single-exe path are
-    touched, never the player's installed copy."""
-    try:
-        out = subprocess.run(["wmic", "process", "where",
-                              "(name like '%GUGUOVA%')", "get", "ProcessId,ExecutablePath"],
-                             capture_output=True, text=True, timeout=20).stdout
-    except Exception:
-        return
-    for line in out.splitlines():
-        if "GUGUOVA" not in line:
-            continue
-        parts = line.strip().rsplit(None, 1)
-        if len(parts) != 2 or not parts[1].isdigit():
-            continue
-        path, pid = parts[0], parts[1]
-        lowered = path.lower()
-        if "guguova-single-" in lowered or lowered.endswith("-single.exe"):
-            subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True)
-
-
 def free_port(start: int) -> int:
     for port in range(start, start + 40):
         with socket.socket() as sock:
@@ -132,11 +109,14 @@ def main() -> int:
     target = launch_dir / "GUGUOVA.exe"
     shutil.copy2(exe, target)
 
-    kill_stray_launchers()
+    # The single-instance key includes NOVA_DATA_ROOT. A fresh directory
+    # owns its own instance; never stop other launchers by executable name.
     port = free_port(args.port)
     env = dict(os.environ)
     env["NOVA_CDP_PORT"] = str(port)
     env["NOVA_DATA_ROOT"] = str(data_root)
+    env["NOVA_CACHE_ROOT"] = str(workdir / "cache")
+    env.pop("WEBVIEW2_USER_DATA_FOLDER", None)
     env.pop("NOVA_DEV", None)
 
     print(f"launching {target.name} from an empty folder (CDP {port})")
